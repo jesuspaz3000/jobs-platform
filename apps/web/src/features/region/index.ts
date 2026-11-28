@@ -2,5 +2,6 @@
 export { default as RegionChip } from './components/RegionChip';
 export { default as RegionDialog } from './components/RegionDialog';
 export { default as RegionGate } from './components/RegionGate';
-export { REGION_COOKIE, useRegionDistricts, useRegionStore } from './store';
+export { RegionStoreProvider, useRegionDistricts, useRegionStore, type RegionInitialState } from './store';
+export { REGION_COOKIE, REGION_SKIP_COOKIE } from './cookies';
 export { locationsApi } from './api/locations.api';

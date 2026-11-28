@@ -1,9 +1,10 @@
 import type { ApiErrorBody } from '@jobs/contracts';
 import { isAxiosError } from 'axios';
 
-/** Único tipo de error que ven las features (nunca un AxiosError). */
+const FIELD_STATUSES = new Set([400, 409]);
 const FIELD_PATH = /^[A-Za-z_]\w*(\.\w+)*$/;
 
+/** Único tipo de error que ven las features (nunca un AxiosError). */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -33,7 +34,8 @@ export function toApiError(error: unknown): ApiError {
   for (const message of messages) {
     const separator = message.indexOf(': ');
     const field = separator > 0 ? message.slice(0, separator) : '';
-    if (status === 400 && FIELD_PATH.test(field)) fieldErrors[field] ??= message.slice(separator + 2);
+    // 400 = validación; 409 = conflicto de un campo concreto ("phone: Ya existe una cuenta con ese celular").
+    if (FIELD_STATUSES.has(status) && FIELD_PATH.test(field)) fieldErrors[field] ??= message.slice(separator + 2);
     else general.push(message);
   }
 

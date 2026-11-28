@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -18,6 +19,7 @@ import BrandLogo from '@/components/ui/BrandLogo';
 import ColorModeToggle from '@/components/ui/ColorModeToggle';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
+import { LogoutDialog, UserMenu, useAuthStore } from '@/features/auth';
 import { RegionChip } from '@/features/region';
 import { useUiStore } from '@/stores/UiStoreProvider';
 
@@ -31,6 +33,9 @@ const NAV = [
 export default function SiteHeader() {
   const open = useUiStore((s) => s.mobileNavOpen);
   const setOpen = useUiStore((s) => s.setMobileNavOpen);
+  const status = useAuthStore((s) => s.status);
+  const user = useAuthStore((s) => s.user);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (
     <AppBar position="sticky" sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
@@ -53,14 +58,19 @@ export default function SiteHeader() {
 
           <ColorModeToggle />
 
-          <Stack direction="row" spacing={1} sx={{ display: { xs: 'none', md: 'flex' } }}>
-            <Button component={Link} href={routes.login} variant="outlined" color="secondary">
-              Ingresar
-            </Button>
+          <Stack direction="row" spacing={1} sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center' }}>
+            {status === 'anonymous' && (
+              <Button component={Link} href={routes.login} variant="outlined" color="secondary">
+                Ingresar
+              </Button>
+            )}
             <Button component={Link} href={routes.newPost} variant="contained" startIcon={<AddIcon />}>
               Publicar aviso
             </Button>
           </Stack>
+
+          {/* La sesión ya viene del servidor: el primer HTML sale con el avatar o con "Ingresar". */}
+          {status === 'authenticated' && user && <UserMenu user={user} />}
 
           <IconButton
             aria-label="Abrir menú"
@@ -90,15 +100,34 @@ export default function SiteHeader() {
             <Button component={Link} href={routes.newPost} variant="contained" startIcon={<AddIcon />} fullWidth>
               Publicar aviso
             </Button>
-            <Button component={Link} href={routes.login} variant="outlined" color="secondary" fullWidth>
-              Ingresar
-            </Button>
-            <Button component={Link} href={routes.register} color="inherit" fullWidth>
-              Crear cuenta gratis
-            </Button>
+            {status === 'authenticated' && user ? (
+              <>
+                <Button component={Link} href={routes.account} variant="outlined" color="secondary" fullWidth>
+                  Mi cuenta
+                </Button>
+                {user.role === 'ADMIN' && (
+                  <Button component={Link} href={routes.admin.home} color="inherit" fullWidth>
+                    Panel admin
+                  </Button>
+                )}
+                <Button color="inherit" fullWidth onClick={() => setConfirmOpen(true)}>
+                  Salir
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button component={Link} href={routes.login} variant="outlined" color="secondary" fullWidth>
+                  Ingresar
+                </Button>
+                <Button component={Link} href={routes.register} color="inherit" fullWidth>
+                  Crear cuenta gratis
+                </Button>
+              </>
+            )}
           </Stack>
         </Box>
       </Drawer>
+      <LogoutDialog open={confirmOpen} onClose={() => setConfirmOpen(false)} />
     </AppBar>
   );
 }

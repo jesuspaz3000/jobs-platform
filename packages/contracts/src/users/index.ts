@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 // Usuarios de la plataforma. Todos pueden publicar avisos de ambos tipos;
 // ADMIN además accede al panel administrativo (/admin) para moderar.
 
@@ -12,3 +14,72 @@ export const USER_STATUSES = {
   SUSPENDED: 'Suspendido',
 } as const;
 export type UserStatus = keyof typeof USER_STATUSES;
+
+// ---------- Campos reutilizables ----------
+
+/**
+ * Celular peruano: 9 dígitos que empiezan con 9. Acepta espacios, guiones y el prefijo +51 / 51;
+ * siempre se normaliza a E.164 (+519XXXXXXXX), que es lo que se guarda y lo que usa wa.me.
+ */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s\-().]/g, '').replace(/^\+?51(?=9\d{8}$)/, ''))
+  .pipe(z.string().regex(/^9\d{8}$/, 'Celular inválido: 9 dígitos que empiezan con 9'))
+  .transform((v) => `+51${v}`);
+
+export const emailSchema = z.string().trim().toLowerCase().max(255).pipe(z.email('Correo inválido'));
+
+/** Correo opcional: el campo vacío del formulario se toma como "sin correo". */
+export const optionalEmailSchema = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v || undefined)
+  .pipe(emailSchema.optional());
+
+// Largo antes que complejidad (NIST 800-63B). 8 como mínimo: muchos usuarios escriben desde el celular.
+export const PASSWORD_MIN_LENGTH = 8;
+export const passwordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Mínimo ${PASSWORD_MIN_LENGTH} caracteres`)
+  .max(128, 'Máximo 128 caracteres');
+
+const personNameSchema = z.string().trim().min(2, 'Mínimo 2 letras').max(100);
+
+// ---------- Requests ----------
+
+export const registerSchema = z.object({
+  firstName: personNameSchema,
+  lastName: personNameSchema,
+  phone: phoneSchema,
+  email: optionalEmailSchema,
+  password: passwordSchema,
+});
+export type RegisterInput = z.output<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  /** Celular o correo. */
+  identifier: z.string().trim().min(1, 'Ingresa tu celular o correo').max(255),
+  // En el login no se validan reglas de largo: solo que venga algo.
+  password: z.string().min(1, 'Ingresa tu contraseña').max(128),
+});
+export type LoginInput = z.output<typeof loginSchema>;
+
+// ---------- Responses ----------
+
+export type SessionUser = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  /** E.164: +519XXXXXXXX */
+  phone: string;
+  role: UserRole;
+  avatarUrl: string | null;
+  districtUbigeo: string | null;
+};
+
+export type MeResponse = {
+  user: SessionUser;
+};

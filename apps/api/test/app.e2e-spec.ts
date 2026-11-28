@@ -1,26 +1,115 @@
 import { StandardSchemaValidationPipe, type INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
+import { inArray } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { LAUNCH_REGION, TRADES } from '@jobs/contracts';
 import { AppModule } from './../src/app.module.js';
+import { users } from './../src/modules/identity/identity.schema.js';
+import { DB, type Database } from './../src/shared/database/database.module.js';
 
 // Requiere PostgreSQL en marcha (npm run db:up) con las migraciones aplicadas (npm run db:migrate).
 
+// Cada registro simula una IP distinta (como detrás de un proxy): el límite de registro por IP
+// (5/hora) no debe frenar a la suite.
+let ipCounter = 0;
+const nextIp = () => `198.51.100.${(++ipCounter % 250) + 1}`;
+
+/** Celular de prueba único por ejecución: 9 + 8 dígitos. */
+const testPhone = () => `9${String(Date.now() + ipCounter).slice(-8)}`;
+
 describe('API (e2e)', () => {
   let app: INestApplication<App>;
+  const createdPhones: string[] = [];
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleFixture.createNestApplication();
+    (app as unknown as NestExpressApplication).set('trust proxy', true);
     app.use(cookieParser());
     app.useGlobalPipes(new StandardSchemaValidationPipe());
     await app.init();
   });
 
   afterAll(async () => {
+    // Limpia los usuarios creados por los tests (sus sesiones caen en cascada).
+    if (createdPhones.length) {
+      await app.get<Database>(DB).delete(users).where(inArray(users.phone, createdPhones));
+    }
     await app.close();
+  });
+
+  describe('auth', () => {
+    const register = (agent: ReturnType<typeof request.agent>, body: Record<string, string>) =>
+      agent.post('/auth/register').set('X-Forwarded-For', nextIp()).send(body);
+
+    it('rutas privadas sin sesión responden 401', () => {
+      return request(app.getHttpServer()).get('/auth/me').expect(401);
+    });
+
+    it('registro -> me -> logout -> me (401)', async () => {
+      const agent = request.agent(app.getHttpServer());
+      const phone = testPhone();
+      createdPhones.push(`+51${phone}`);
+
+      const res = await register(agent, {
+        firstName: 'Juan',
+        lastName: 'Quispe',
+        phone: `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`, // con espacios: se normaliza
+        email: '',
+        password: 'clave-segura',
+      }).expect(201);
+      expect(res.body.user).toMatchObject({ phone: `+51${phone}`, email: null, role: 'USER' });
+      expect(res.headers['set-cookie']?.[0]).toMatch(/chambapro_sid=.+HttpOnly/i);
+
+      await agent.get('/auth/me').expect(200);
+      await agent.post('/auth/logout').expect(204);
+      await agent.get('/auth/me').expect(401);
+    });
+
+    it('no permite dos cuentas con el mismo celular (409 al campo phone)', async () => {
+      const phone = testPhone();
+      createdPhones.push(`+51${phone}`);
+      const body = { firstName: 'Ana', lastName: 'Mamani', phone, password: 'clave-segura' };
+      await register(request.agent(app.getHttpServer()), body).expect(201);
+      const dup = await register(request.agent(app.getHttpServer()), body).expect(409);
+      expect(dup.body.message).toMatch(/^phone: /);
+    });
+
+    it('ingresa con celular o correo; contraseña incorrecta responde 401', async () => {
+      const phone = testPhone();
+      const email = `e2e-${phone}@example.com`;
+      createdPhones.push(`+51${phone}`);
+      await register(request.agent(app.getHttpServer()), {
+        firstName: 'Rosa',
+        lastName: 'Huamán',
+        phone,
+        email: email.toUpperCase(),
+        password: 'clave-segura',
+      }).expect(201);
+
+      const server = app.getHttpServer();
+      const byPhone = await request(server).post('/auth/login').set('X-Forwarded-For', nextIp())
+        .send({ identifier: `+51 ${phone}`, password: 'clave-segura' }).expect(200);
+      expect(byPhone.body.user.email).toBe(email);
+      await request(server).post('/auth/login').set('X-Forwarded-For', nextIp())
+        .send({ identifier: email, password: 'clave-segura' }).expect(200);
+      await request(server).post('/auth/login').set('X-Forwarded-For', nextIp())
+        .send({ identifier: phone, password: 'otra-clave' }).expect(401);
+    });
+
+    it('registro con datos inválidos responde 400 con errores por campo', async () => {
+      const res = await register(request.agent(app.getHttpServer()), {
+        firstName: 'J',
+        lastName: 'Q',
+        phone: '12345',
+        password: 'corta',
+      }).expect(400);
+      const fields = (res.body.message as string[]).map((m) => m.split(':')[0]);
+      expect(fields).toEqual(expect.arrayContaining(['firstName', 'phone', 'password']));
+    });
   });
 
   it('GET /health responde sin sesión', () => {

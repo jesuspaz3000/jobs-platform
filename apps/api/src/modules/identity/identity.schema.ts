@@ -10,12 +10,16 @@ import { districts } from '../locations/locations.schema.js';
 
 export const users = pgTable('users', {
   id: id(),
-  email: varchar({ length: 255 }).notNull().unique(), // siempre normalizado a minúsculas
+  /** Opcional: muchos maestros no usan correo. Normalizado a minúsculas. Único si existe. */
+  email: varchar({ length: 255 }).unique(),
   passwordHash: varchar({ length: 255 }).notNull(), // argon2id
   firstName: varchar({ length: 100 }).notNull(),
   lastName: varchar({ length: 100 }).notNull(),
-  /** Celular peruano en formato E.164 (+519XXXXXXXX). Se usa para el botón de WhatsApp. */
-  phone: varchar({ length: 20 }),
+  /**
+   * Celular peruano en E.164 (+519XXXXXXXX). Obligatorio y único: es el identificador principal
+   * para ingresar y el contacto por WhatsApp.
+   */
+  phone: varchar({ length: 20 }).notNull().unique(),
   /** Mostrar el botón de WhatsApp en sus avisos y perfil. */
   showWhatsapp: boolean().notNull().default(true),
   /** Distrito donde vive / trabaja (ubigeo INEI). */

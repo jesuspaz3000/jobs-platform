@@ -25,6 +25,7 @@
     "db:logs": "docker compose logs -f postgres",
     "db:generate": "npm run db:generate -w @jobs/api",
     "db:migrate": "npm run db:migrate -w @jobs/api",
-    "db:studio": "npm run db:studio -w @jobs/api"
+    "db:studio": "npm run db:studio -w @jobs/api",
+    "admin:create": "npm run contracts:build && npm run build -w @jobs/api && node --env-file-if-exists=.env apps/api/dist/scripts/create-admin.js"
   }
 }

@@ -40,6 +40,17 @@ npm run dev:web           # Web en http://localhost:3000
 - `/avisos/publicar` y `/mi-cuenta`: requieren sesión
 - `/admin`: panel administrativo (rol ADMIN)
 
+## Cuentas
+
+- Registro abierto en `/registro`. El **celular es obligatorio** (con él se ingresa y lo contactan
+  por WhatsApp); el correo es opcional. Se ingresa con celular o correo.
+- Sesión con cookie httpOnly (`chambapro_sid`); en la BD solo se guarda el SHA-256 del token.
+- Crear el primer administrador (pide la contraseña por consola, oculta):
+
+  ```bash
+  npm run admin:create -- --phone 987654321 --first Nombre --last Apellido
+  ```
+
 ## Scripts útiles
 
 - `npm run db:generate`: genera una migración a partir de los cambios en los `*.schema.ts`

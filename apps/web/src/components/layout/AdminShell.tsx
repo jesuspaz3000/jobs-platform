@@ -1,7 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import AppBar from '@mui/material/AppBar';
+import Avatar from '@mui/material/Avatar';
+import Tooltip from '@mui/material/Tooltip';
+import LogoutIcon from '@mui/icons-material/Logout';
+import type { SessionUser } from '@jobs/contracts';
+import { LogoutDialog, initials } from '@/features/auth';
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
@@ -34,8 +40,9 @@ const NAV = [
 ];
 
 // Estructura del panel administrativo: menú lateral fijo en escritorio, deslizable en móvil.
-export default function AdminShell({ children }: { children: React.ReactNode }) {
+export default function AdminShell({ children, user }: { children: React.ReactNode; user: SessionUser }) {
   const pathname = usePathname();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const mobileOpen = useUiStore((s) => s.mobileNavOpen);
   const setMobileOpen = useUiStore((s) => s.setMobileNavOpen);
 
@@ -82,6 +89,25 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         {/* El menú lateral siempre es oscuro: el ícono va en gris claro en ambos modos. */}
         <ColorModeToggle sx={{ color: 'grey.400', display: { xs: 'none', md: 'inline-flex' } }} />
       </Box>
+      {/* Usuario con sesión + salir */}
+      <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1.5, borderTop: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
+        <Avatar src={user.avatarUrl ?? undefined} sx={{ width: 36, height: 36, bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 }}>
+          {initials(user)}
+        </Avatar>
+        <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+          <Typography noWrap sx={{ color: 'common.white', fontWeight: 600, lineHeight: 1.2 }}>
+            {user.firstName} {user.lastName}
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'grey.500' }}>
+            Administrador
+          </Typography>
+        </Box>
+        <Tooltip title="Salir">
+          <IconButton aria-label="Salir" onClick={() => setConfirmOpen(true)} sx={{ color: 'grey.400' }}>
+            <LogoutIcon />
+          </IconButton>
+        </Tooltip>
+      </Box>
     </Box>
   );
 
@@ -122,6 +148,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <Box component="main" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, md: 4 }, pt: { xs: 10, md: 4 } }}>
         {children}
       </Box>
+
+      <LogoutDialog open={confirmOpen} onClose={() => setConfirmOpen(false)} />
     </Box>
   );
 }

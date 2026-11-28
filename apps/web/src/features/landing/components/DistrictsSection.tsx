@@ -28,7 +28,6 @@ const chipSx = {
 // Distritos de la zona elegida (ubigeo en ?distrito=): atajo al listado filtrado.
 // Sin zona elegida invita a elegirla. Fondo "plano azul" de obra (fijo en ambos modos).
 export default function DistrictsSection() {
-  const hydrated = useRegionStore((s) => s.hydrated);
   const openDialog = useRegionStore((s) => s.openDialog);
   const { region, status, items } = useRegionDistricts();
 
@@ -57,7 +56,7 @@ export default function DistrictsSection() {
         </Typography>
 
         <Stack direction="row" useFlexGap sx={{ mt: 4, flexWrap: 'wrap', justifyContent: 'center', gap: 1.5 }}>
-          {!hydrated || (region && status === 'loading') ? (
+          {region && status === 'loading' ? (
             Array.from({ length: 6 }, (_, i) => (
               <Skeleton key={i} variant="rounded" width={140} height={42} sx={{ borderRadius: 5, bgcolor: 'rgba(255,255,255,0.08)' }} />
             ))

@@ -18,6 +18,11 @@ describe('toApiError', () => {
     expect(error.message).toBe('Revisa los campos marcados');
   });
 
+  it('un conflicto 409 de un campo también va al campo', () => {
+    const error = toApiError(axiosError(409, 'phone: Ya existe una cuenta con ese celular'));
+    expect(error.fieldErrors).toEqual({ phone: 'Ya existe una cuenta con ese celular' });
+  });
+
   it('un mensaje normal con dos puntos se muestra completo, no como error de campo', () => {
     const message = 'El aviso ya está cerrado: publica uno nuevo';
     const error = toApiError(axiosError(400, message));

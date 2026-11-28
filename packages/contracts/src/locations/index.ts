@@ -52,13 +52,14 @@ export type DepartmentResponse = { code: string; name: string };
 export type ProvinceResponse = { code: string; departmentCode: string; name: string };
 export type DistrictResponse = { code: string; provinceCode: string; name: string };
 
-/** Zona elegida por el usuario (se guarda en el navegador). */
-export type RegionResponse = {
-  provinceCode: string;
-  provinceName: string;
-  departmentCode: string;
-  departmentName: string;
-};
+/** Zona elegida por el usuario. La web la guarda en la cookie `chambapro_region` (JSON). */
+export const regionSchema = z.object({
+  provinceCode: provinceCodeSchema,
+  provinceName: z.string().trim().min(1).max(80),
+  departmentCode: departmentCodeSchema,
+  departmentName: z.string().trim().min(1).max(80),
+});
+export type RegionResponse = z.output<typeof regionSchema>;
 
 /** Provincia habilitada más cercana a las coordenadas; null si no hay ninguna con coordenadas. */
 export type NearestRegionResponse = {

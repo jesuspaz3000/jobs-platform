@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
@@ -51,7 +52,10 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           <ThemeProvider theme={theme}>
             <CssBaseline />
-            <AppProviders>{children}</AppProviders>
+            {/* AppProviders lee las cookies (sesión y zona) del request: va en Suspense. */}
+            <Suspense>
+              <AppProviders>{children}</AppProviders>
+            </Suspense>
           </ThemeProvider>
         </AppRouterCacheProvider>
       </body>

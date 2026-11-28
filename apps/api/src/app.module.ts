@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { envSchema } from './config/env.schema.js';
+import { IdentityModule } from './modules/identity/index.js';
 import { LocationsModule } from './modules/locations/index.js';
 import { TradesModule } from './modules/trades/index.js';
 import { HealthModule } from './shared/health/health.module.js';
@@ -17,6 +18,7 @@ import { RateLimitModule } from './shared/http/rate-limit.js';
     }),
     RateLimitModule,
     HealthModule,
+    IdentityModule,
     LocationsModule,
     TradesModule,
   ],
