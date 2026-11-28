@@ -2,7 +2,7 @@ import type { Response } from 'express';
 
 // Sesión con token opaco en cookie httpOnly (en la BD solo se guarda su SHA-256).
 // El frontend llama a la API por el rewrite /api de Next (mismo origen: sin CORS).
-export const SESSION_COOKIE = 'obra_sid';
+export const SESSION_COOKIE = 'chambapro_sid';
 
 const baseOptions = (secure: boolean) =>
   ({

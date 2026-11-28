@@ -6,7 +6,7 @@ import Typography from '@mui/material/Typography';
 import BrandLogo from '@/components/ui/BrandLogo';
 import HazardStripe from '@/components/ui/HazardStripe';
 import TextLink from '@/components/ui/TextLink';
-import { APP_NAME, SITE_REGION } from '@/config/site';
+import { APP_NAME, LAUNCH_REGION_LABEL } from '@/config/site';
 import { routes } from '@/config/routes';
 import { brand } from '@/theme/palette';
 
@@ -38,8 +38,9 @@ export default function SiteFooter() {
           <Grid size={{ xs: 12, md: 6 }}>
             <BrandLogo inverted />
             <Typography variant="body2" sx={{ mt: 2, maxWidth: 380 }}>
-              La bolsa de trabajo de construcción de {SITE_REGION}. Conecta a quienes necesitan una obra con
-              maestros, operarios, ayudantes y profesionales de la zona.
+              La bolsa de trabajo de construcción del Perú. Conecta a quienes necesitan una obra con maestros,
+              operarios, ayudantes y profesionales de su zona. Empezamos en {LAUNCH_REGION_LABEL}; pronto en más
+              provincias.
             </Typography>
           </Grid>
           {LINKS.map((group) => (
@@ -59,7 +60,7 @@ export default function SiteFooter() {
         </Grid>
         <Typography variant="caption" component="p" sx={{ mt: 5, color: 'grey.500' }}>
           {/* Sin new Date(): con cacheComponents la página es estática y el año quedaría congelado. */}
-          © {APP_NAME}. Hecho en Camaná, Arequipa.
+          © {APP_NAME}. Hecho en el Perú.
         </Typography>
       </Container>
     </Box>

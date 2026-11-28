@@ -18,6 +18,7 @@ import BrandLogo from '@/components/ui/BrandLogo';
 import ColorModeToggle from '@/components/ui/ColorModeToggle';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
+import { RegionChip } from '@/features/region';
 import { useUiStore } from '@/stores/UiStoreProvider';
 
 const NAV = [
@@ -36,6 +37,10 @@ export default function SiteHeader() {
       <Container maxWidth="lg">
         <Toolbar disableGutters sx={{ minHeight: { xs: 64, md: 72 }, gap: 2 }}>
           <BrandLogo />
+          {/* Zona elegida: en pantallas anchas va en la barra; en móvil está en el hero y en el menú. */}
+          <Box sx={{ display: { xs: 'none', lg: 'block' } }}>
+            <RegionChip />
+          </Box>
           <Box sx={{ flexGrow: 1 }} />
 
           <Stack direction="row" spacing={0.5} sx={{ display: { xs: 'none', md: 'flex' } }}>
@@ -70,7 +75,10 @@ export default function SiteHeader() {
       <Drawer anchor="right" open={open} onClose={() => setOpen(false)}>
         <Box sx={{ width: 280, p: 2 }} role="presentation" onClick={() => setOpen(false)}>
           <BrandLogo />
-          <List sx={{ mt: 2 }}>
+          <Box sx={{ mt: 2 }}>
+            <RegionChip />
+          </Box>
+          <List sx={{ mt: 1 }}>
             {NAV.map((item) => (
               <ListItemButton key={item.href} component={Link} href={item.href}>
                 <ListItemText primary={item.label} />

@@ -36,7 +36,7 @@ export default function AuthLayout({ children }: LayoutProps<'/'>) {
           <Typography variant="h2" sx={{ fontSize: '2.6rem' }}>
             Trabajo de construcción{' '}
             <Box component="span" sx={{ color: 'primary.main' }}>
-              en Camaná
+              cerca de ti
             </Box>
           </Typography>
           <Typography sx={{ mt: 1.5, color: 'grey.400', maxWidth: 440 }}>

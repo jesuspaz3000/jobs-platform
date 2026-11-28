@@ -6,8 +6,8 @@ import { SESSION_COOKIE } from './session-cookie.js';
 // Los esquemas Zod usados con @Body({ schema }) aparecen automáticamente.
 export function setupSwagger(app: INestApplication) {
   const config = new DocumentBuilder()
-    .setTitle('ObraYa Camaná API')
-    .setDescription('API de la bolsa de trabajo de construcción de Camaná (avisos, trabajadores, chat).')
+    .setTitle('ChambaPro API')
+    .setDescription('API de ChambaPro: bolsa de trabajo de construcción del Perú (avisos, trabajadores, chat).')
     .setVersion('0.1.0')
     .addCookieAuth(SESSION_COOKIE)
     .build();

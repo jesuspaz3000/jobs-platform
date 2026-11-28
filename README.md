@@ -1,8 +1,12 @@
-# ObraYa Camaná
+# ChambaPro
 
-Bolsa de trabajo de construcción para Camaná (Arequipa). Quien tiene una obra publica que necesita
-maestros, operarios, ayudantes, ingenieros o arquitectos. Los trabajadores publican que están
-disponibles. El contacto es por el chat de la página o por WhatsApp.
+Bolsa de trabajo de construcción del Perú. Quien tiene una obra publica que necesita maestros,
+operarios, ayudantes, ingenieros o arquitectos. Los trabajadores publican que están disponibles.
+El contacto es por el chat de la página o por WhatsApp.
+
+El lanzamiento es en **Camaná (Arequipa)**. Las ubicaciones usan los códigos UBIGEO del INEI
+(departamento → provincia → distrito). Para abrir una provincia nueva, se siembra en una
+migración con `is_active = true`.
 
 ## Stack
 

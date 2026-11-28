@@ -10,7 +10,7 @@
     </pattern>
   </defs>
 
-  <!-- Sol de Camaná -->
+  <!-- Sol -->
   <circle cx="470" cy="150" r="110" fill="#F5B301" opacity="0.18"/>
   <circle cx="470" cy="150" r="64" fill="#F5B301" opacity="0.35"/>
 

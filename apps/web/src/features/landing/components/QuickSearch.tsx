@@ -8,19 +8,25 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import SearchIcon from '@mui/icons-material/Search';
-import { CAMANA_DISTRICTS, TRADES } from '@jobs/contracts';
+import { TRADES } from '@jobs/contracts';
 import { routes } from '@/config/routes';
+import { useRegionDistricts } from '@/features/region';
 
-// Buscador rápido del hero: arma la URL del listado con los filtros (?oficio=&distrito=).
+// Buscador rápido del hero: arma la URL del listado con los filtros
+// (?oficio=&provincia=&distrito=). Los distritos son los de la zona elegida.
 export default function QuickSearch() {
   const router = useRouter();
+  const { region, items: districts } = useRegionDistricts();
   const [trade, setTrade] = useState('');
-  const [district, setDistrict] = useState('');
+  const [selectedDistrict, setDistrict] = useState('');
+  // Si cambia la zona, un distrito de la zona anterior deja de ser válido.
+  const district = districts.some((d) => d.code === selectedDistrict) ? selectedDistrict : '';
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const params = new URLSearchParams();
     if (trade) params.set('oficio', trade);
+    if (region) params.set('provincia', region.provinceCode);
     if (district) params.set('distrito', district);
     const query = params.toString();
     router.push(query ? `${routes.posts}?${query}` : routes.posts);
@@ -37,9 +43,16 @@ export default function QuickSearch() {
             </MenuItem>
           ))}
         </TextField>
-        <TextField select size="small" label="Distrito" value={district} onChange={(e) => setDistrict(e.target.value)}>
-          <MenuItem value="">Toda la provincia</MenuItem>
-          {CAMANA_DISTRICTS.map((d) => (
+        <TextField
+          select
+          size="small"
+          label={region ? 'Distrito' : 'Distrito (elige tu zona)'}
+          value={district}
+          onChange={(e) => setDistrict(e.target.value)}
+          disabled={!region}
+        >
+          <MenuItem value="">{region ? `Todo ${region.provinceName}` : 'Todos'}</MenuItem>
+          {districts.map((d) => (
             <MenuItem key={d.code} value={d.code}>
               {d.name}
             </MenuItem>

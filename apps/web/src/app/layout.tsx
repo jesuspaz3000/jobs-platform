@@ -25,11 +25,11 @@ const heading = Barlow_Condensed({
 
 export const metadata: Metadata = {
   title: {
-    default: `${APP_NAME} | Trabajo de construcción en Camaná`,
+    default: `${APP_NAME} | Trabajo de construcción en el Perú`,
     template: `%s | ${APP_NAME}`,
   },
   description:
-    'Publica que necesitas maestros, operarios, ayudantes, ingenieros o arquitectos en Camaná, Arequipa, o avisa que estás disponible para trabajar.',
+    'Publica que necesitas maestros, operarios, ayudantes, ingenieros o arquitectos, o avisa que estás disponible para trabajar. Empezamos en Camaná, Arequipa.',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

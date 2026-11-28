@@ -7,7 +7,7 @@ import { PRIVATE_PREFIXES, routes } from '@/config/routes';
 // a visitantes sin sesión. La validación real (sesión vigente, rol ADMIN) la hace la API.
 // La landing y el listado de avisos son públicos: cualquiera puede mirar sin registrarse.
 
-const SESSION_COOKIE = 'obra_sid';
+const SESSION_COOKIE = 'chambapro_sid';
 
 const isPrivate = (pathname: string) =>
   PRIVATE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

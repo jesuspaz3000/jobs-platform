@@ -12,8 +12,8 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EngineeringIcon from '@mui/icons-material/Engineering';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import Link from '@/components/ui/Link';
-import PlaceChip from '@/components/ui/PlaceChip';
 import { routes } from '@/config/routes';
+import { RegionChip } from '@/features/region';
 import { brand } from '@/theme/palette';
 import QuickSearch from './QuickSearch';
 
@@ -36,10 +36,7 @@ export default function HeroSection() {
       <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
         <Grid container spacing={{ xs: 5, md: 6 }} sx={{ alignItems: 'center' }}>
           <Grid size={{ xs: 12, md: 6 }}>
-            <PlaceChip
-              label="Camaná · Arequipa"
-              sx={{ bgcolor: 'rgba(245,179,1,0.14)', color: 'primary.main', '& .MuiChip-icon': { color: 'primary.main' } }}
-            />
+            <RegionChip tone="dark" />
             <Typography variant="h1" sx={{ mt: 2.5, fontSize: { xs: '2.75rem', sm: '3.5rem', md: '4.25rem' } }}>
               Tu obra necesita{' '}
               <Box component="span" sx={{ color: 'primary.main' }}>
@@ -48,7 +45,7 @@ export default function HeroSection() {
             </Typography>
             <Typography sx={{ mt: 2.5, fontSize: { xs: '1.05rem', md: '1.2rem' }, color: 'grey.300', maxWidth: 520 }}>
               Publica que necesitas maestros, operarios, ayudantes, ingenieros o arquitectos. Y si eres trabajador,
-              avisa que estás disponible: los clientes y contratistas de Camaná te encuentran.
+              avisa que estás disponible: los clientes y contratistas de tu zona te encuentran.
             </Typography>
 
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 4 }}>

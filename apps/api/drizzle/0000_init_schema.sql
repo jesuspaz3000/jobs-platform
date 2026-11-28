@@ -1,3 +1,27 @@
+CREATE TABLE "departments" (
+	"code" varchar(2) PRIMARY KEY NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "districts" (
+	"code" varchar(6) PRIMARY KEY NOT NULL,
+	"province_code" varchar(4) NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "provinces" (
+	"code" varchar(4) PRIMARY KEY NOT NULL,
+	"department_code" varchar(2) NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"is_active" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "user_sessions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" bigint NOT NULL,
@@ -19,7 +43,7 @@ CREATE TABLE "users" (
 	"last_name" varchar(100) NOT NULL,
 	"phone" varchar(20),
 	"show_whatsapp" boolean DEFAULT true NOT NULL,
-	"district" varchar(40),
+	"district_ubigeo" varchar(6),
 	"bio" text,
 	"avatar_url" varchar(500),
 	"role" varchar(20) DEFAULT 'USER' NOT NULL,
@@ -76,7 +100,7 @@ CREATE TABLE "posts" (
 	"type" varchar(20) NOT NULL,
 	"title" varchar(120) NOT NULL,
 	"description" text NOT NULL,
-	"district" varchar(40) NOT NULL,
+	"district_ubigeo" varchar(6) NOT NULL,
 	"location_reference" varchar(200),
 	"workers_needed" integer,
 	"pay_amount" numeric(10, 2),
@@ -90,18 +114,24 @@ CREATE TABLE "posts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+ALTER TABLE "districts" ADD CONSTRAINT "districts_province_code_provinces_code_fk" FOREIGN KEY ("province_code") REFERENCES "public"."provinces"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "provinces" ADD CONSTRAINT "provinces_department_code_departments_code_fk" FOREIGN KEY ("department_code") REFERENCES "public"."departments"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_sessions" ADD CONSTRAINT "user_sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_district_ubigeo_districts_code_fk" FOREIGN KEY ("district_ubigeo") REFERENCES "public"."districts"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_trades" ADD CONSTRAINT "user_trades_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_trades" ADD CONSTRAINT "user_trades_trade_id_trades_id_fk" FOREIGN KEY ("trade_id") REFERENCES "public"."trades"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_images" ADD CONSTRAINT "post_images_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_trades" ADD CONSTRAINT "post_trades_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "post_trades" ADD CONSTRAINT "post_trades_trade_id_trades_id_fk" FOREIGN KEY ("trade_id") REFERENCES "public"."trades"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "posts" ADD CONSTRAINT "posts_author_id_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "posts" ADD CONSTRAINT "posts_district_ubigeo_districts_code_fk" FOREIGN KEY ("district_ubigeo") REFERENCES "public"."districts"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "districts_province_idx" ON "districts" USING btree ("province_code");--> statement-breakpoint
+CREATE INDEX "provinces_department_idx" ON "provinces" USING btree ("department_code");--> statement-breakpoint
 CREATE INDEX "user_sessions_user_idx" ON "user_sessions" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "user_sessions_expires_idx" ON "user_sessions" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "user_trades_trade_idx" ON "user_trades" USING btree ("trade_id");--> statement-breakpoint
 CREATE INDEX "post_images_post_idx" ON "post_images" USING btree ("post_id","position");--> statement-breakpoint
 CREATE INDEX "post_trades_trade_idx" ON "post_trades" USING btree ("trade_id");--> statement-breakpoint
 CREATE INDEX "posts_listing_idx" ON "posts" USING btree ("status","type","created_at");--> statement-breakpoint
-CREATE INDEX "posts_district_idx" ON "posts" USING btree ("district");--> statement-breakpoint
+CREATE INDEX "posts_district_idx" ON "posts" USING btree ("district_ubigeo","status");--> statement-breakpoint
 CREATE INDEX "posts_author_idx" ON "posts" USING btree ("author_id");

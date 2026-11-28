@@ -1,5 +1,6 @@
 import { boolean, index, integer, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { fk, id, timestamps, tsz } from '../../shared/database/columns.js';
+import { districts } from '../locations/locations.schema.js';
 
 // ------------------------------------------------------------
 // Usuarios: cualquier persona (cliente, maestro, operario, ayudante, ingeniero...).
@@ -17,7 +18,8 @@ export const users = pgTable('users', {
   phone: varchar({ length: 20 }),
   /** Mostrar el botón de WhatsApp en sus avisos y perfil. */
   showWhatsapp: boolean().notNull().default(true),
-  district: varchar({ length: 40 }), // DistrictCode (@jobs/contracts)
+  /** Distrito donde vive / trabaja (ubigeo INEI). */
+  districtUbigeo: varchar({ length: 6 }).references(() => districts.code),
   bio: text(),
   avatarUrl: varchar({ length: 500 }),
   role: varchar({ length: 20 }).notNull().default('USER'), // USER | ADMIN

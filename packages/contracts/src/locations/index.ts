@@ -1,23 +1,69 @@
 import { z } from 'zod';
 
-// Distritos de la provincia de Camaná (Arequipa). Los avisos y perfiles se ubican por distrito.
-export const CAMANA_DISTRICTS = [
-  { code: 'CAMANA', name: 'Camaná' },
-  { code: 'JOSE_MARIA_QUIMPER', name: 'José María Quimper' },
-  { code: 'MARIANO_NICOLAS_VALCARCEL', name: 'Mariano Nicolás Valcárcel' },
-  { code: 'MARISCAL_CACERES', name: 'Mariscal Cáceres' },
-  { code: 'NICOLAS_DE_PIEROLA', name: 'Nicolás de Piérola' },
-  { code: 'OCONA', name: 'Ocoña' },
-  { code: 'QUILCA', name: 'Quilca' },
-  { code: 'SAMUEL_PASTOR', name: 'Samuel Pastor (La Pampa)' },
-] as const;
+// Ubicación jerárquica del Perú con códigos UBIGEO del INEI:
+//   departamento (2 dígitos) -> provincia (4 dígitos) -> distrito (6 dígitos)
+//   ej.: 04 Arequipa -> 0402 Camaná -> 040201 Camaná
+// Avisos y perfiles guardan el ubigeo del DISTRITO; departamento y provincia salen de sus prefijos.
+// Las provincias tienen `isActive`: solo las habilitadas aparecen en el selector de región.
 
-export type DistrictCode = (typeof CAMANA_DISTRICTS)[number]['code'];
+export const ubigeoSchema = z.string().regex(/^\d{6}$/, 'Distrito inválido');
+export const provinceCodeSchema = z.string().regex(/^\d{4}$/, 'Provincia inválida');
+export const departmentCodeSchema = z.string().regex(/^\d{2}$/, 'Departamento inválido');
 
-export const DISTRICT_CODES = CAMANA_DISTRICTS.map((d) => d.code) as [DistrictCode, ...DistrictCode[]];
+export const provinceCodeOf = (ubigeo: string) => ubigeo.slice(0, 4);
+export const departmentCodeOf = (ubigeo: string) => ubigeo.slice(0, 2);
 
-export const districtSchema = z.enum(DISTRICT_CODES, 'Distrito inválido');
+// ---------- Región de lanzamiento ----------
+// Datos que se siembran en la BD (migración 0001_seed_locations.sql) y que la landing usa mientras
+// no exista el selector de región. Para abrir una provincia nueva: sembrarla en una migración
+// (departamento, provincia y distritos) con is_active = true.
 
-export function districtName(code: string): string {
-  return CAMANA_DISTRICTS.find((d) => d.code === code)?.name ?? code;
-}
+export const LAUNCH_REGION = {
+  department: { code: '04', name: 'Arequipa' },
+  /** `center`: plaza principal de la capital de provincia (para "usar mi ubicación"). */
+  province: { code: '0402', name: 'Camaná', center: { lat: -16.6242, lng: -72.7113 } },
+  districts: [
+    { code: '040201', name: 'Camaná' },
+    { code: '040202', name: 'José María Quimper' },
+    { code: '040203', name: 'Mariano Nicolás Valcárcel' },
+    { code: '040204', name: 'Mariscal Cáceres' },
+    { code: '040205', name: 'Nicolás de Piérola' },
+    { code: '040206', name: 'Ocoña' },
+    { code: '040207', name: 'Quilca' },
+    { code: '040208', name: 'Samuel Pastor' },
+  ],
+} as const;
+
+// ---------- Requests ----------
+
+/** GET /locations/nearest?lat=&lng= (coordenadas del navegador, solo si el usuario lo permite). */
+export const nearestRegionQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+});
+export type NearestRegionQuery = z.output<typeof nearestRegionQuerySchema>;
+
+/** Más allá de esta distancia se considera que aún no operamos en la zona del usuario. */
+export const NEAREST_REGION_MAX_KM = 120;
+
+// ---------- Responses ----------
+
+export type DepartmentResponse = { code: string; name: string };
+export type ProvinceResponse = { code: string; departmentCode: string; name: string };
+export type DistrictResponse = { code: string; provinceCode: string; name: string };
+
+/** Zona elegida por el usuario (se guarda en el navegador). */
+export type RegionResponse = {
+  provinceCode: string;
+  provinceName: string;
+  departmentCode: string;
+  departmentName: string;
+};
+
+/** Provincia habilitada más cercana a las coordenadas; null si no hay ninguna con coordenadas. */
+export type NearestRegionResponse = {
+  region: RegionResponse;
+  distanceKm: number;
+  /** false si la más cercana está a más de NEAREST_REGION_MAX_KM: aún no llegamos a esa zona. */
+  withinCoverage: boolean;
+} | null;

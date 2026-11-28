@@ -1,4 +1,5 @@
 // Re-exporta las tablas de todos los módulos: lo usan drizzle-kit (migraciones) y el cliente tipado.
+export * from '../../../modules/locations/locations.schema.js';
 export * from '../../../modules/identity/identity.schema.js';
 export * from '../../../modules/trades/trades.schema.js';
 export * from '../../../modules/posts/posts.schema.js';

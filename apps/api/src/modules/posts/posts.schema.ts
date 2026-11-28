@@ -1,5 +1,6 @@
 import { date, index, integer, numeric, pgTable, primaryKey, text, varchar } from 'drizzle-orm/pg-core';
 import { fk, id, timestamps, tsz } from '../../shared/database/columns.js';
+import { districts } from '../locations/locations.schema.js';
 import { users } from '../identity/identity.schema.js';
 import { trades } from '../trades/trades.schema.js';
 
@@ -19,7 +20,10 @@ export const posts = pgTable(
     type: varchar({ length: 20 }).notNull(), // HIRING | AVAILABLE
     title: varchar({ length: 120 }).notNull(),
     description: text().notNull(),
-    district: varchar({ length: 40 }).notNull(), // DistrictCode (@jobs/contracts)
+    /** Distrito de la obra / donde ofrece trabajo (ubigeo INEI). */
+    districtUbigeo: varchar({ length: 6 })
+      .notNull()
+      .references(() => districts.code),
     /** Referencia libre (sector, calle, "cerca al mercado"). Nunca la dirección exacta obligatoria. */
     locationReference: varchar({ length: 200 }),
     /** HIRING: cuántas personas se necesitan. */
@@ -38,7 +42,7 @@ export const posts = pgTable(
   },
   (t) => [
     index('posts_listing_idx').on(t.status, t.type, t.createdAt),
-    index('posts_district_idx').on(t.district),
+    index('posts_district_idx').on(t.districtUbigeo, t.status),
     index('posts_author_idx').on(t.authorId),
   ],
 );

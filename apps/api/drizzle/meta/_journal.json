@@ -5,15 +5,29 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1795881584405,
-      "tag": "0000_init_users_trades_posts",
+      "when": 1795893937830,
+      "tag": "0000_init_schema",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1795881586073,
-      "tag": "0001_seed_trades",
+      "when": 1795893939469,
+      "tag": "0001_seed_locations",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795893941046,
+      "tag": "0002_seed_trades",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795895034002,
+      "tag": "0003_province_coordinates",
       "breakpoints": true
     }
   ]

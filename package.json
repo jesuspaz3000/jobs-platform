@@ -2,7 +2,7 @@
   "name": "jobs-platform",
   "version": "0.0.1",
   "private": true,
-  "description": "Bolsa de trabajo de construcción en Camaná, Arequipa: avisos de personal y trabajadores disponibles",
+  "description": "ChambaPro: bolsa de trabajo de construcción del Perú (avisos de personal y trabajadores disponibles)",
   "engines": {
     "node": ">=26.13.1",
     "npm": ">=11.20.0"
