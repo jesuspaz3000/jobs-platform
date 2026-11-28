@@ -1,0 +1,96 @@
+'use client';
+
+import AppBar from '@mui/material/AppBar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Container from '@mui/material/Container';
+import Divider from '@mui/material/Divider';
+import Drawer from '@mui/material/Drawer';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemText from '@mui/material/ListItemText';
+import Stack from '@mui/material/Stack';
+import Toolbar from '@mui/material/Toolbar';
+import MenuIcon from '@mui/icons-material/Menu';
+import AddIcon from '@mui/icons-material/Add';
+import BrandLogo from '@/components/ui/BrandLogo';
+import ColorModeToggle from '@/components/ui/ColorModeToggle';
+import Link from '@/components/ui/Link';
+import { routes } from '@/config/routes';
+import { useUiStore } from '@/stores/UiStoreProvider';
+
+const NAV = [
+  { label: 'Ver avisos', href: routes.posts },
+  { label: 'Oficios', href: '/#oficios' },
+  { label: 'Cómo funciona', href: '/#como-funciona' },
+];
+
+// Barra superior de las páginas públicas (landing, listado de avisos).
+export default function SiteHeader() {
+  const open = useUiStore((s) => s.mobileNavOpen);
+  const setOpen = useUiStore((s) => s.setMobileNavOpen);
+
+  return (
+    <AppBar position="sticky" sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
+      <Container maxWidth="lg">
+        <Toolbar disableGutters sx={{ minHeight: { xs: 64, md: 72 }, gap: 2 }}>
+          <BrandLogo />
+          <Box sx={{ flexGrow: 1 }} />
+
+          <Stack direction="row" spacing={0.5} sx={{ display: { xs: 'none', md: 'flex' } }}>
+            {NAV.map((item) => (
+              <Button key={item.href} component={Link} href={item.href} color="inherit">
+                {item.label}
+              </Button>
+            ))}
+          </Stack>
+
+          <ColorModeToggle />
+
+          <Stack direction="row" spacing={1} sx={{ display: { xs: 'none', md: 'flex' } }}>
+            <Button component={Link} href={routes.login} variant="outlined" color="secondary">
+              Ingresar
+            </Button>
+            <Button component={Link} href={routes.newPost} variant="contained" startIcon={<AddIcon />}>
+              Publicar aviso
+            </Button>
+          </Stack>
+
+          <IconButton
+            aria-label="Abrir menú"
+            onClick={() => setOpen(true)}
+            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+          >
+            <MenuIcon />
+          </IconButton>
+        </Toolbar>
+      </Container>
+
+      <Drawer anchor="right" open={open} onClose={() => setOpen(false)}>
+        <Box sx={{ width: 280, p: 2 }} role="presentation" onClick={() => setOpen(false)}>
+          <BrandLogo />
+          <List sx={{ mt: 2 }}>
+            {NAV.map((item) => (
+              <ListItemButton key={item.href} component={Link} href={item.href}>
+                <ListItemText primary={item.label} />
+              </ListItemButton>
+            ))}
+          </List>
+          <Divider sx={{ my: 1 }} />
+          <Stack spacing={1.5} sx={{ mt: 2 }}>
+            <Button component={Link} href={routes.newPost} variant="contained" startIcon={<AddIcon />} fullWidth>
+              Publicar aviso
+            </Button>
+            <Button component={Link} href={routes.login} variant="outlined" color="secondary" fullWidth>
+              Ingresar
+            </Button>
+            <Button component={Link} href={routes.register} color="inherit" fullWidth>
+              Crear cuenta gratis
+            </Button>
+          </Stack>
+        </Box>
+      </Drawer>
+    </AppBar>
+  );
+}

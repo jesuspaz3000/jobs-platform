@@ -1,0 +1,19 @@
+/*
+ * Orden de capas: los estilos de MUI viven en @layer mui (enableCssLayer).
+ * Los estilos propios fuera de capas (o en capas posteriores) pueden sobrescribirlos.
+ */
+@layer mui;
+
+html,
+body {
+  min-height: 100%;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Cinta de seguridad amarilla/negra (separadores y detalles de la landing). */
+.hazard-stripe {
+  background: repeating-linear-gradient(-45deg, #f5b301 0 18px, #14191e 18px 36px);
+}

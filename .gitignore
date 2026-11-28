@@ -1,0 +1,42 @@
+# Dependencias
+node_modules/
+
+# Builds
+dist/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Entorno (nunca subir secretos)
+.env
+.env.*
+!.env.example
+
+# Archivos de orientación para Claude / agentes de IA (en cualquier carpeta)
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.claude/
+.agents/
+.cursor/
+.cursorrules
+.github/copilot-instructions.md
+
+# Logs y coverage
+*.log
+npm-debug.log*
+coverage/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Archivos subidos en desarrollo (fotos de avisos, avatares)
+/storage/

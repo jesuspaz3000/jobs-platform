@@ -1,0 +1,52 @@
+import { boolean, index, integer, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import { fk, id, timestamps, tsz } from '../../shared/database/columns.js';
+
+// ------------------------------------------------------------
+// Usuarios: cualquier persona (cliente, maestro, operario, ayudante, ingeniero...).
+// No hay "tipos de cuenta": cada usuario puede publicar que necesita personal
+// o que está disponible. Su perfil indica sus oficios (user_trades).
+// ------------------------------------------------------------
+
+export const users = pgTable('users', {
+  id: id(),
+  email: varchar({ length: 255 }).notNull().unique(), // siempre normalizado a minúsculas
+  passwordHash: varchar({ length: 255 }).notNull(), // argon2id
+  firstName: varchar({ length: 100 }).notNull(),
+  lastName: varchar({ length: 100 }).notNull(),
+  /** Celular peruano en formato E.164 (+519XXXXXXXX). Se usa para el botón de WhatsApp. */
+  phone: varchar({ length: 20 }),
+  /** Mostrar el botón de WhatsApp en sus avisos y perfil. */
+  showWhatsapp: boolean().notNull().default(true),
+  district: varchar({ length: 40 }), // DistrictCode (@jobs/contracts)
+  bio: text(),
+  avatarUrl: varchar({ length: 500 }),
+  role: varchar({ length: 20 }).notNull().default('USER'), // USER | ADMIN
+  status: varchar({ length: 20 }).notNull().default('ACTIVE'), // ACTIVE | SUSPENDED
+  emailVerifiedAt: tsz(),
+  failedLoginAttempts: integer().notNull().default(0),
+  lockedUntil: tsz(),
+  lastLoginAt: tsz(),
+  ...timestamps,
+});
+
+// ------------------------------------------------------------
+// Sesiones: token opaco en cookie httpOnly; en la BD solo el SHA-256.
+// ------------------------------------------------------------
+
+export const userSessions = pgTable(
+  'user_sessions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: fk()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: varchar({ length: 64 }).notNull().unique(),
+    ipAddress: varchar({ length: 45 }),
+    userAgent: varchar({ length: 500 }),
+    createdAt: tsz().notNull().defaultNow(),
+    lastSeenAt: tsz().notNull().defaultNow(),
+    expiresAt: tsz().notNull(),
+    revokedAt: tsz(),
+  },
+  (t) => [index('user_sessions_user_idx').on(t.userId), index('user_sessions_expires_idx').on(t.expiresAt)],
+);

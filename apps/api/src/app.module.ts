@@ -1,0 +1,22 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { envSchema } from './config/env.schema.js';
+import { TradesModule } from './modules/trades/index.js';
+import { HealthModule } from './shared/health/health.module.js';
+import { RateLimitModule } from './shared/http/rate-limit.js';
+
+@Module({
+  imports: [
+    // Valida las variables de entorno al arrancar (Zod). El .env de la raíz lo carga
+    // `nest start --env-file`; envFilePath es el respaldo (tests, drizzle, etc.).
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '../../.env',
+      validationSchema: envSchema,
+    }),
+    RateLimitModule,
+    HealthModule,
+    TradesModule,
+  ],
+})
+export class AppModule {}
