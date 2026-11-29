@@ -13,7 +13,7 @@ import { routes } from '@/config/routes';
 import { useRegionDistricts } from '@/features/region';
 
 // Buscador rápido del hero: arma la URL del listado con los filtros
-// (?oficio=&provincia=&distrito=). Los distritos son los de la zona elegida.
+// (?trade=&province=&district=). Los distritos son los de la zona elegida.
 export default function QuickSearch() {
   const router = useRouter();
   const { region, items: districts } = useRegionDistricts();
@@ -25,9 +25,9 @@ export default function QuickSearch() {
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const params = new URLSearchParams();
-    if (trade) params.set('oficio', trade);
-    if (region) params.set('provincia', region.provinceCode);
-    if (district) params.set('distrito', district);
+    if (trade) params.set('trade', trade);
+    if (region) params.set('province', region.provinceCode);
+    if (district) params.set('district', district);
     const query = params.toString();
     router.push(query ? `${routes.posts}?${query}` : routes.posts);
   };

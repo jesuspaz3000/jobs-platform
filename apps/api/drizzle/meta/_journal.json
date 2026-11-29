@@ -36,6 +36,13 @@
       "when": 1795896338465,
       "tag": "0004_users_phone_login",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795903790020,
+      "tag": "0005_profile_portfolio",
+      "breakpoints": true
     }
   ]
 }

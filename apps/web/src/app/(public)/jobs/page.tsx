@@ -4,7 +4,7 @@ import PagePlaceholder from '@/components/layout/PagePlaceholder';
 
 export const metadata: Metadata = { title: 'Avisos de construcción' };
 
-// Listado público de avisos con filtros (?tipo=&oficio=&distrito=). Próximo paso: feature posts.
+// Listado público de avisos con filtros (?type=&trade=&district=). Próximo paso: feature posts.
 export default function PostsPage() {
   return (
     <Container maxWidth="lg" sx={{ py: 6 }}>

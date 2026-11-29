@@ -27,6 +27,7 @@ import BrandLogo from '@/components/ui/BrandLogo';
 import ColorModeToggle from '@/components/ui/ColorModeToggle';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
+import { mediaSrc } from '@/lib/media';
 import { useUiStore } from '@/stores/UiStoreProvider';
 import { brand } from '@/theme/palette';
 
@@ -91,7 +92,7 @@ export default function AdminShell({ children, user }: { children: React.ReactNo
       </Box>
       {/* Usuario con sesión + salir */}
       <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1.5, borderTop: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
-        <Avatar src={user.avatarUrl ?? undefined} sx={{ width: 36, height: 36, bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 }}>
+        <Avatar src={mediaSrc(user.avatarUrl)} sx={{ width: 36, height: 36, bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 }}>
           {initials(user)}
         </Avatar>
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>

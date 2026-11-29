@@ -15,8 +15,8 @@ const LINKS = [
     title: 'Avisos',
     items: [
       { label: 'Ver todos los avisos', href: routes.posts },
-      { label: 'Se necesita personal', href: `${routes.posts}?tipo=HIRING` },
-      { label: 'Trabajadores disponibles', href: `${routes.posts}?tipo=AVAILABLE` },
+      { label: 'Se necesita personal', href: `${routes.posts}?type=HIRING` },
+      { label: 'Trabajadores disponibles', href: `${routes.posts}?type=AVAILABLE` },
     ],
   },
   {

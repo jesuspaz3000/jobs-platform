@@ -1,6 +1,7 @@
-import { boolean, index, integer, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, index, integer, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { fk, id, timestamps, tsz } from '../../shared/database/columns.js';
 import { districts } from '../locations/locations.schema.js';
+import { media } from '../media/media.schema.js';
 
 // ------------------------------------------------------------
 // Usuarios: cualquier persona (cliente, maestro, operario, ayudante, ingeniero...).
@@ -24,8 +25,17 @@ export const users = pgTable('users', {
   showWhatsapp: boolean().notNull().default(true),
   /** Distrito donde vive / trabaja (ubigeo INEI). */
   districtUbigeo: varchar({ length: 6 }).references(() => districts.code),
+  // ----- Perfil de trabajo ("CV sin papeles") -----
+  /** Frase corta que lo presenta: "Maestro de obra con 15 años en casas de material noble". */
+  headline: varchar({ length: 120 }),
   bio: text(),
-  avatarUrl: varchar({ length: 500 }),
+  /** Foto de perfil. Referencia diferida (función): media también apunta a users. */
+  avatarMediaId: fk().references((): AnyPgColumn => media.id, { onDelete: 'set null' }),
+  /** Tareas que sabe hacer ("Tarrajeo", "Vaciado de techos"). */
+  skills: text().array().notNull().default([]),
+  /** Busca trabajo ahora. */
+  isAvailable: boolean().notNull().default(true),
+  hasOwnTools: boolean().notNull().default(false),
   role: varchar({ length: 20 }).notNull().default('USER'), // USER | ADMIN
   status: varchar({ length: 20 }).notNull().default('ACTIVE'), // ACTIVE | SUSPENDED
   emailVerifiedAt: tsz(),

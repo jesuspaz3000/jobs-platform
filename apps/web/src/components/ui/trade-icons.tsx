@@ -21,7 +21,7 @@ import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import WindowIcon from '@mui/icons-material/Window';
 import WorkIcon from '@mui/icons-material/Work';
 
-// Ícono representativo de cada oficio (landing, filtros y tarjetas de avisos).
+// Ícono representativo de cada oficio (landing, perfil, filtros y tarjetas de avisos).
 export const TRADE_ICONS: Record<TradeSlug, ReactElement> = {
   'maestro-de-obra': <EngineeringIcon />,
   operario: <HandymanIcon />,

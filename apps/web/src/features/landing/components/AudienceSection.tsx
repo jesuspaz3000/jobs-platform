@@ -25,7 +25,7 @@ const AUDIENCES = [
       'Indica distrito, pago por día, por semana o por obra',
       'Arma tu cuadrilla: pide varios trabajadores en un mismo aviso',
     ],
-    cta: { label: 'Publicar que necesito personal', href: `${routes.newPost}?tipo=HIRING` },
+    cta: { label: 'Publicar que necesito personal', href: `${routes.newPost}?type=HIRING` },
     dark: false,
   },
   {
@@ -38,7 +38,7 @@ const AUDIENCES = [
       'Revisa los avisos de “Se necesita” de tu distrito',
       'Te contactan por el chat de la página o por WhatsApp',
     ],
-    cta: { label: 'Publicar que estoy disponible', href: `${routes.newPost}?tipo=AVAILABLE` },
+    cta: { label: 'Publicar que estoy disponible', href: `${routes.newPost}?type=AVAILABLE` },
     dark: true,
   },
 ];

@@ -1,16 +1,20 @@
 // Rutas de la web en un solo lugar (evita strings repetidos en enlaces y redirecciones).
+// URLs, anclas y parámetros en inglés; los textos que ve el usuario, en español.
 export const routes = {
   home: '/',
-  posts: '/avisos',
-  newPost: '/avisos/publicar',
-  login: '/ingresar',
-  register: '/registro',
-  account: '/mi-cuenta',
+  posts: '/jobs',
+  newPost: '/jobs/new',
+  login: '/login',
+  register: '/register',
+  account: '/account',
+  profile: '/account/profile',
+  /** Perfil público (link para compartir). */
+  publicProfile: (id: number) => `/profile/${id}`,
   admin: {
     home: '/admin',
-    posts: '/admin/avisos',
-    users: '/admin/usuarios',
-    trades: '/admin/oficios',
+    posts: '/admin/jobs',
+    users: '/admin/users',
+    trades: '/admin/trades',
   },
 } as const;
 

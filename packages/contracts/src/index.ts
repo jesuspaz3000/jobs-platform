@@ -6,6 +6,8 @@ z.config(z.locales.es());
 
 export * from './common/index.js';
 export * from './locations/index.js';
+export * from './media/index.js';
 export * from './posts/index.js';
+export * from './profiles/index.js';
 export * from './trades/index.js';
 export * from './users/index.js';

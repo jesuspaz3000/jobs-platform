@@ -51,7 +51,7 @@ export default function HeroSection() {
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 4 }}>
               <Button
                 component={Link}
-                href={`${routes.newPost}?tipo=HIRING`}
+                href={`${routes.newPost}?type=HIRING`}
                 variant="contained"
                 size="large"
                 startIcon={<CampaignIcon />}
@@ -60,7 +60,7 @@ export default function HeroSection() {
               </Button>
               <Button
                 component={Link}
-                href={`${routes.newPost}?tipo=AVAILABLE`}
+                href={`${routes.newPost}?type=AVAILABLE`}
                 variant="outlined"
                 size="large"
                 startIcon={<EngineeringIcon />}

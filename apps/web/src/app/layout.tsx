@@ -7,7 +7,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 import InitColorSchemeScript from '@mui/material/InitColorSchemeScript';
 import theme from '@/theme/theme';
 import AppProviders from '@/components/providers/AppProviders';
-import { APP_NAME } from '@/config/site';
+import { APP_NAME, APP_URL } from '@/config/site';
 import './globals.css';
 
 const body = Barlow({
@@ -25,6 +25,8 @@ const heading = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
+  // Base para las URLs absolutas de Open Graph (imagen del perfil al compartir el link).
+  metadataBase: new URL(APP_URL),
   title: {
     default: `${APP_NAME} | Trabajo de construcción en el Perú`,
     template: `%s | ${APP_NAME}`,
@@ -39,7 +41,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     // - <html>: InitColorSchemeScript agrega la clase light/dark antes de hidratar (guía MUI).
     // - <html>/<body>: extensiones del navegador (ColorZilla, traductores) inyectan atributos.
     // data-scroll-behavior="smooth": Next 16 desactiva el scroll suave durante los cambios de ruta
-    // (sin esto, al navegar la página "se desliza" hasta arriba) y lo mantiene para los anclas (#oficios).
+    // (sin esto, al navegar la página "se desliza" hasta arriba) y lo mantiene para los anclas (#trades).
     <html
       lang="es-PE"
       className={`${body.variable} ${heading.variable}`}

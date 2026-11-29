@@ -6,14 +6,14 @@ import Typography from '@mui/material/Typography';
 import { TRADE_GROUPS, TRADES, type TradeGroup } from '@jobs/contracts';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
-import { TRADE_ICONS } from '../trade-icons';
+import { TRADE_ICONS } from '@/components/ui/trade-icons';
 import SectionHeading from './SectionHeading';
 
 const GROUP_ORDER: TradeGroup[] = ['OBRA', 'ESPECIALIDAD', 'PROFESIONAL'];
 
 export default function TradesSection() {
   return (
-    <Box component="section" id="oficios" sx={{ py: { xs: 7, md: 10 }, bgcolor: 'background.paper', scrollMarginTop: 72 }}>
+    <Box component="section" id="trades" sx={{ py: { xs: 7, md: 10 }, bgcolor: 'background.paper', scrollMarginTop: 72 }}>
       <Container maxWidth="lg">
         <SectionHeading
           eyebrow="Oficios"
@@ -31,7 +31,7 @@ export default function TradesSection() {
                 <Grid key={trade.slug} size={{ xs: 6, sm: 4, md: 3 }}>
                   <Paper
                     component={Link}
-                    href={`${routes.posts}?oficio=${trade.slug}`}
+                    href={`${routes.posts}?trade=${trade.slug}`}
                     variant="outlined"
                     sx={{
                       p: 2,

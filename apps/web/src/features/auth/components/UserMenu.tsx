@@ -12,9 +12,11 @@ import Typography from '@mui/material/Typography';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import LogoutIcon from '@mui/icons-material/Logout';
 import PersonIcon from '@mui/icons-material/Person';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import type { SessionUser } from '@jobs/contracts';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
+import { mediaSrc } from '@/lib/media';
 import LogoutDialog from './LogoutDialog';
 
 export const initials = (u: Pick<SessionUser, 'firstName' | 'lastName'>) =>
@@ -34,7 +36,7 @@ export default function UserMenu({ user }: { user: SessionUser }) {
         aria-haspopup="menu"
         sx={{ borderRadius: 6, p: 0.5, gap: 1 }}
       >
-        <Avatar src={user.avatarUrl ?? undefined} sx={{ width: 36, height: 36, bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 }}>
+        <Avatar src={mediaSrc(user.avatarUrl)} sx={{ width: 36, height: 36, bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 }}>
           {initials(user)}
         </Avatar>
         <Typography sx={{ display: { xs: 'none', lg: 'block' }, fontWeight: 600 }}>{user.firstName}</Typography>
@@ -62,6 +64,12 @@ export default function UserMenu({ user }: { user: SessionUser }) {
             <PersonIcon fontSize="small" />
           </ListItemIcon>
           Mi cuenta
+        </MenuItem>
+        <MenuItem component={Link} href={routes.publicProfile(user.id)} onClick={close}>
+          <ListItemIcon>
+            <VisibilityIcon fontSize="small" />
+          </ListItemIcon>
+          Mi perfil público
         </MenuItem>
         {user.role === 'ADMIN' && (
           <MenuItem component={Link} href={routes.admin.home} onClick={close}>

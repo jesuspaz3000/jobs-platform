@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import { DB, type Database, type Tx } from '../../shared/database/database.module.js';
+import { media } from '../media/media.schema.js';
 import { users } from './identity.schema.js';
 
 type Executor = Database | Tx;
@@ -27,6 +28,13 @@ export class IdentityRepository {
   async findUserById(id: number, tx: Executor = this.db) {
     const [user] = await tx.select().from(users).where(eq(users.id, id)).limit(1);
     return user;
+  }
+
+  /** Id público de la foto de perfil (para armar su URL). */
+  async avatarPublicId(mediaId: number | null, tx: Executor = this.db): Promise<string | null> {
+    if (mediaId === null) return null;
+    const [row] = await tx.select({ publicId: media.publicId }).from(media).where(eq(media.id, mediaId)).limit(1);
+    return row?.publicId ?? null;
   }
 
   async insertUser(values: typeof users.$inferInsert, tx: Executor = this.db) {

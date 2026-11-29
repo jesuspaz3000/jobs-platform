@@ -25,8 +25,8 @@ import { useUiStore } from '@/stores/UiStoreProvider';
 
 const NAV = [
   { label: 'Ver avisos', href: routes.posts },
-  { label: 'Oficios', href: '/#oficios' },
-  { label: 'Cómo funciona', href: '/#como-funciona' },
+  { label: 'Oficios', href: '/#trades' },
+  { label: 'Cómo funciona', href: '/#how-it-works' },
 ];
 
 // Barra superior de las páginas públicas (landing, listado de avisos).

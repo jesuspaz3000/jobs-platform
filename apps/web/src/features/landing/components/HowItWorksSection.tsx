@@ -34,7 +34,7 @@ const STEPS = [
 
 export default function HowItWorksSection() {
   return (
-    <Box component="section" id="como-funciona" sx={{ py: { xs: 7, md: 10 }, scrollMarginTop: 72 }}>
+    <Box component="section" id="how-it-works" sx={{ py: { xs: 7, md: 10 }, scrollMarginTop: 72 }}>
       <Container maxWidth="lg">
         <SectionHeading eyebrow="Cómo funciona" title="En 4 pasos, sin vueltas" align="center" />
         <Grid container spacing={3} sx={{ mt: 5 }}>

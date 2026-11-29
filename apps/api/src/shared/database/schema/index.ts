@@ -3,3 +3,5 @@ export * from '../../../modules/locations/locations.schema.js';
 export * from '../../../modules/identity/identity.schema.js';
 export * from '../../../modules/trades/trades.schema.js';
 export * from '../../../modules/posts/posts.schema.js';
+export * from '../../../modules/media/media.schema.js';
+export * from '../../../modules/profiles/profiles.schema.js';

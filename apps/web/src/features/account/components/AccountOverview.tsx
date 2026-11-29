@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import Chip from '@mui/material/Chip';
@@ -14,6 +15,7 @@ import AddCircleIcon from '@mui/icons-material/AddCircle';
 import AssignmentIndIcon from '@mui/icons-material/AssignmentInd';
 import CampaignIcon from '@mui/icons-material/Campaign';
 import ChatIcon from '@mui/icons-material/Chat';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
 import { useAuthStore } from '@/features/auth';
@@ -23,7 +25,7 @@ const SHORTCUTS = [
     icon: <AssignmentIndIcon fontSize="large" />,
     title: 'Mi perfil de trabajo',
     text: 'Tus oficios, experiencia y fotos de tus trabajos. Es tu “CV” sin papeles.',
-    href: null,
+    href: routes.profile,
   },
   {
     icon: <AddCircleIcon fontSize="large" />,
@@ -38,7 +40,8 @@ const SHORTCUTS = [
 // Inicio del área del usuario. Los accesos sin href se habilitan en las próximas entregas.
 export default function AccountOverview() {
   const router = useRouter();
-  const welcome = useSearchParams().get('bienvenida') === '1';
+  const params = useSearchParams();
+  const welcome = params.get('welcome') === '1';
   const { status, user } = useAuthStore();
 
   // Cookie vencida: el proxy dejó pasar (solo mira que exista) pero la API dice que no hay sesión.
@@ -53,7 +56,12 @@ export default function AccountOverview() {
       <Typography variant="h3" component="h1" sx={{ fontSize: { xs: '2rem', md: '2.5rem' } }}>
         Hola, {user.firstName}
       </Typography>
-      <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>Este es tu espacio en ChambaPro.</Typography>
+      <Box sx={{ mt: 0.5, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Typography sx={{ color: 'text.secondary' }}>Este es tu espacio en ChambaPro.</Typography>
+        <Button component={Link} href={routes.publicProfile(user.id)} size="small" color="secondary" variant="outlined" startIcon={<VisibilityIcon />}>
+          Ver mi perfil público
+        </Button>
+      </Box>
 
       {welcome && (
         <Alert severity="success" sx={{ mt: 3 }}>

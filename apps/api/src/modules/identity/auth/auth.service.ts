@@ -7,7 +7,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { LoginInput, MeResponse, RegisterInput, SessionUser, UserRole } from '@jobs/contracts';
+import { type LoginInput, type MeResponse, mediaPath, type RegisterInput, type SessionUser, type UserRole } from '@jobs/contracts';
 import { isUniqueViolation } from '../../../shared/database/pg-errors.js';
 import type { AuthContext, RequestMeta } from '../../../shared/http/request-context.js';
 import { IdentityRepository } from '../identity.repository.js';
@@ -58,7 +58,7 @@ export class AuthService {
         return { user, session };
       });
 
-      return { token: result.session.token, expiresAt: result.session.expiresAt, me: toMe(result.user) };
+      return { token: result.session.token, expiresAt: result.session.expiresAt, me: toMe(result.user, null) };
     } catch (error) {
       // Dos registros simultáneos con el mismo dato: decide el UNIQUE de la BD.
       if (isUniqueViolation(error, 'users_phone_unique')) throw new ConflictException(PHONE_TAKEN);
@@ -98,7 +98,7 @@ export class AuthService {
 
     await this.repo.markSuccessfulLogin(user.id);
     const session = await this.sessions.create(user.id, meta);
-    return { token: session.token, expiresAt: session.expiresAt, me: toMe(user) };
+    return { token: session.token, expiresAt: session.expiresAt, me: toMe(user, await this.repo.avatarPublicId(user.avatarMediaId)) };
   }
 
   async logout(auth: AuthContext): Promise<void> {
@@ -108,11 +108,11 @@ export class AuthService {
   async me(userId: number): Promise<MeResponse> {
     const user = await this.repo.findUserById(userId);
     if (!user) throw new UnauthorizedException('Sesión inválida o expirada');
-    return toMe(user);
+    return toMe(user, await this.repo.avatarPublicId(user.avatarMediaId));
   }
 }
 
-function toMe(user: typeof users.$inferSelect): MeResponse {
+function toMe(user: typeof users.$inferSelect, avatarPublicId: string | null): MeResponse {
   const sessionUser: SessionUser = {
     id: user.id,
     firstName: user.firstName,
@@ -120,7 +120,7 @@ function toMe(user: typeof users.$inferSelect): MeResponse {
     email: user.email,
     phone: user.phone,
     role: user.role as UserRole,
-    avatarUrl: user.avatarUrl,
+    avatarUrl: avatarPublicId ? mediaPath(avatarPublicId) : null,
     districtUbigeo: user.districtUbigeo,
   };
   return { user: sessionUser };

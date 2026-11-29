@@ -45,7 +45,7 @@ export const passwordSchema = z
   .min(PASSWORD_MIN_LENGTH, `Mínimo ${PASSWORD_MIN_LENGTH} caracteres`)
   .max(128, 'Máximo 128 caracteres');
 
-const personNameSchema = z.string().trim().min(2, 'Mínimo 2 letras').max(100);
+export const personNameSchema = z.string().trim().min(2, 'Mínimo 2 letras').max(100);
 
 // ---------- Requests ----------
 
@@ -76,6 +76,7 @@ export type SessionUser = {
   /** E.164: +519XXXXXXXX */
   phone: string;
   role: UserRole;
+  /** Ruta de la foto en la API (`/media/{id}`); en la web va detrás de `/api`. */
   avatarUrl: string | null;
   districtUbigeo: string | null;
 };

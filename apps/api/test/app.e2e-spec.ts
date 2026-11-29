@@ -112,6 +112,145 @@ describe('API (e2e)', () => {
     });
   });
 
+  describe('perfil de trabajo y fotos', () => {
+    /** PNG mínimo válido (cabecera + IHDR); `seed` cambia los bytes para que no sea "la misma foto". */
+    const png = (seed: number) => {
+      const buf = Buffer.alloc(40);
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+      buf.writeUInt32BE(13, 8);
+      buf.write('IHDR', 12, 'latin1');
+      buf.writeUInt32BE(800, 16);
+      buf.writeUInt32BE(600, 20);
+      buf.writeUInt32BE(seed, 33);
+      return buf;
+    };
+
+    const newUser = async () => {
+      const agent = request.agent(app.getHttpServer());
+      const phone = testPhone();
+      createdPhones.push(`+51${phone}`);
+      await agent
+        .post('/auth/register')
+        .set('X-Forwarded-For', nextIp())
+        .send({ firstName: 'Pedro', lastName: 'Condori', phone, password: 'clave-segura' })
+        .expect(201);
+      return agent;
+    };
+
+    const upload = (agent: ReturnType<typeof request.agent>, file: Buffer, name = 'foto.png') =>
+      agent.post('/media').set('X-Forwarded-For', nextIp()).attach('file', file, name);
+
+    it('sin sesión no se puede ver el perfil ni subir fotos', async () => {
+      const server = app.getHttpServer();
+      await request(server).get('/me/profile').expect(401);
+      await request(server).post('/media').attach('file', png(1), 'foto.png').expect(401);
+    });
+
+    it('arma el perfil: oficios, tareas, foto, distrito y un trabajo con fotos', async () => {
+      const agent = await newUser();
+      const empty = await agent.get('/me/profile').expect(200);
+      expect(empty.body).toMatchObject({ trades: [], skills: [], avatar: null, portfolio: [], isAvailable: true });
+
+      const avatar = await upload(agent, png(1)).expect(201);
+      expect(avatar.body).toMatchObject({ width: 800, height: 600, url: `/media/${avatar.body.id}` });
+      // La misma foto otra vez: se reutiliza.
+      const again = await upload(agent, png(1)).expect(201);
+      expect(again.body.id).toBe(avatar.body.id);
+      // Se ve sin sesión.
+      await request(app.getHttpServer()).get(`/media/${avatar.body.id}`).expect(200).expect('Content-Type', 'image/png');
+
+      await agent
+        .put('/me/profile/trades')
+        .send({ trades: [{ slug: 'albanil', yearsExperience: 11 }, { slug: 'fierrero', yearsExperience: null }] })
+        .expect(200);
+      const district = LAUNCH_REGION.districts[0].code;
+      const updated = await agent
+        .patch('/me/profile')
+        .send({
+          headline: 'Albañil con 12 años',
+          skills: ['Tarrajeo', 'tarrajeo', 'Contrapiso'],
+          districtUbigeo: district,
+          avatarId: avatar.body.id,
+          hasOwnTools: true,
+        })
+        .expect(200);
+      expect(updated.body).toMatchObject({
+        headline: 'Albañil con 12 años',
+        skills: ['Tarrajeo', 'Contrapiso'], // sin repetidos
+        districtUbigeo: district,
+        districtName: LAUNCH_REGION.districts[0].name,
+        hasOwnTools: true,
+        avatar: { id: avatar.body.id },
+        trades: [
+          { slug: 'albanil', yearsExperience: 11 },
+          { slug: 'fierrero', yearsExperience: null },
+        ],
+      });
+
+      // La sesión ya trae la foto.
+      const me = await agent.get('/auth/me').expect(200);
+      expect(me.body.user.avatarUrl).toBe(`/media/${avatar.body.id}`);
+
+      const photo2 = await upload(agent, png(2)).expect(201);
+      const withWork = await agent
+        .post('/me/portfolio')
+        .send({ title: 'Casa de 2 pisos', tradeSlug: 'albanil', year: 2023, imageIds: [photo2.body.id, avatar.body.id] })
+        .expect(201);
+      const work = withWork.body.portfolio[0];
+      expect(work).toMatchObject({ title: 'Casa de 2 pisos', tradeSlug: 'albanil', year: 2023 });
+      expect(work.images.map((i: { id: string }) => i.id)).toEqual([photo2.body.id, avatar.body.id]);
+
+      const edited = await agent
+        .put(`/me/portfolio/${work.id}`)
+        .send({ title: 'Casa de 3 pisos', imageIds: [avatar.body.id] })
+        .expect(200);
+      expect(edited.body.portfolio[0]).toMatchObject({ title: 'Casa de 3 pisos', tradeSlug: null, images: [{ id: avatar.body.id }] });
+
+      const removed = await agent.delete(`/me/portfolio/${work.id}`).expect(200);
+      expect(removed.body.portfolio).toEqual([]);
+    });
+
+    it('no acepta archivos que no son imágenes ni fotos de otro usuario', async () => {
+      const owner = await newUser();
+      const other = await newUser();
+
+      const fake = await upload(owner, Buffer.from('<html><script>alert(1)</script></html>'), 'foto.jpg').expect(415);
+      expect(fake.body.message).toMatch(/Formato no admitido/);
+
+      const photo = await upload(owner, png(3)).expect(201);
+      await other.patch('/me/profile').send({ avatarId: photo.body.id }).expect(400);
+      await other.post('/me/portfolio').send({ title: 'Robado', imageIds: [photo.body.id] }).expect(400);
+      // Tampoco puede tocar trabajos ajenos.
+      const created = await owner.post('/me/portfolio').send({ title: 'Mi obra', imageIds: [photo.body.id] }).expect(201);
+      await other.delete(`/me/portfolio/${created.body.portfolio[0].id}`).expect(404);
+    });
+
+    it('perfil público: sin sesión, sin datos de la cuenta y WhatsApp solo si lo permite', async () => {
+      const agent = await newUser();
+      const { body: me } = await agent.get('/auth/me').expect(200);
+      await agent.put('/me/profile/trades').send({ trades: [{ slug: 'gasfitero', yearsExperience: 3 }] }).expect(200);
+
+      const server = app.getHttpServer();
+      const pub = await request(server).get(`/profiles/${me.user.id}`).expect(200);
+      expect(pub.body).toMatchObject({ id: me.user.id, firstName: 'Pedro', whatsappPhone: me.user.phone, trades: [{ slug: 'gasfitero' }] });
+      expect(pub.body).not.toHaveProperty('phone');
+      expect(pub.body).not.toHaveProperty('email');
+
+      await agent.patch('/me/profile').send({ showWhatsapp: false }).expect(200);
+      const hidden = await request(server).get(`/profiles/${me.user.id}`).expect(200);
+      expect(hidden.body.whatsappPhone).toBeNull();
+
+      await request(server).get('/profiles/999999999').expect(404);
+    });
+
+    it('valida oficios y distritos', async () => {
+      const agent = await newUser();
+      await agent.put('/me/profile/trades').send({ trades: [{ slug: 'astronauta', yearsExperience: 1 }] }).expect(400);
+      const res = await agent.patch('/me/profile').send({ districtUbigeo: '150101' }).expect(400); // Lima: no habilitada
+      expect(res.body.message).toMatch(/^districtUbigeo: /);
+    });
+  });
+
   it('GET /health responde sin sesión', () => {
     return request(app.getHttpServer()).get('/health').expect(200).expect({ status: 'ok' });
   });

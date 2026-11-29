@@ -25,7 +25,7 @@ const chipSx = {
   '&:hover .MuiChip-icon': { color: 'primary.contrastText' },
 } as const;
 
-// Distritos de la zona elegida (ubigeo en ?distrito=): atajo al listado filtrado.
+// Distritos de la zona elegida (ubigeo en ?district=): atajo al listado filtrado.
 // Sin zona elegida invita a elegirla. Fondo "plano azul" de obra (fijo en ambos modos).
 export default function DistrictsSection() {
   const openDialog = useRegionStore((s) => s.openDialog);
@@ -68,7 +68,7 @@ export default function DistrictsSection() {
             <Typography sx={{ color: 'grey.400' }}>No se pudieron cargar los distritos. Recarga la página.</Typography>
           ) : (
             items.map((d) => (
-              <PlaceChip key={d.code} href={`${routes.posts}?distrito=${d.code}`} label={d.name} sx={chipSx} />
+              <PlaceChip key={d.code} href={`${routes.posts}?district=${d.code}`} label={d.name} sx={chipSx} />
             ))
           )}
         </Stack>

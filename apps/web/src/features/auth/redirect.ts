@@ -20,7 +20,7 @@ export function afterLoginPath(user: Pick<SessionUser, 'role'>, next: string | n
 
 /** Destino tras registrarse: la página que pidió sesión; si no, completar el perfil. */
 export function afterRegisterPath(next: string | null | undefined): string {
-  return safeNext(next) ?? `${routes.account}?bienvenida=1`;
+  return safeNext(next) ?? `${routes.account}?welcome=1`;
 }
 
 /** Enlace al login/registro conservando el destino. */

@@ -49,7 +49,7 @@ async function main() {
     console.log(`Creando administrador ${phone}`);
     const passwordHash = await app.get(PasswordService).hash(await readNewPassword('ADMIN_PASSWORD'));
     await db.insert(users).values({ phone, email: email ?? null, passwordHash, firstName, lastName, role: 'ADMIN' });
-    console.log(`✔ Administrador creado. Ingresa en http://localhost:3000/ingresar con tu celular ${phone.slice(3)}`);
+    console.log(`✔ Administrador creado. Ingresa en http://localhost:3000/login con tu celular ${phone.slice(3)}`);
   } finally {
     await app.close();
   }

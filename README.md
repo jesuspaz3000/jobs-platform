@@ -35,14 +35,17 @@ npm run dev:web           # Web en http://localhost:3000
 ## Rutas de la web
 
 - `/`: landing pública
-- `/avisos`: listado de avisos (`?tipo=&oficio=&distrito=`)
-- `/ingresar` y `/registro`: ingreso y registro
-- `/avisos/publicar` y `/mi-cuenta`: requieren sesión
+- `/jobs`: listado de avisos (`?type=&trade=&district=`)
+- `/login` y `/register`: ingreso y registro
+- `/jobs/new` y `/account`: requieren sesión
+- `/account/profile`: perfil de trabajo guiado ("CV sin papeles") con fotos de sus trabajos
+- `/profile/{id}`: perfil público para compartir; el dueño lo edita ahí mismo, parte por parte
+- URLs, anclas y parámetros en inglés; los textos de la interfaz, en español
 - `/admin`: panel administrativo (rol ADMIN)
 
 ## Cuentas
 
-- Registro abierto en `/registro`. El **celular es obligatorio** (con él se ingresa y lo contactan
+- Registro abierto en `/register`. El **celular es obligatorio** (con él se ingresa y lo contactan
   por WhatsApp); el correo es opcional. Se ingresa con celular o correo.
 - Sesión con cookie httpOnly (`chambapro_sid`); en la BD solo se guarda el SHA-256 del token.
 - Crear el primer administrador (pide la contraseña por consola, oculta):
@@ -50,6 +53,15 @@ npm run dev:web           # Web en http://localhost:3000
   ```bash
   npm run admin:create -- --phone 987654321 --first Nombre --last Apellido
   ```
+
+## Fotos
+
+- La web comprime las fotos en el navegador (lado mayor 1600 px, JPEG) antes de subirlas: pesan
+  ~300 KB y se descarta el EXIF (que trae la ubicación GPS del celular).
+- La API verifica el tipo real por los bytes (JPG, PNG o WebP, hasta 10 MB) y las guarda con
+  `MediaStorage`: en desarrollo en disco (`storage/media`, ignorado por git); en producción se
+  cambia por S3/R2 sin tocar el resto.
+- Se sirven en `/media/{uuid}` (públicas, cache inmutable).
 
 ## Scripts útiles
 

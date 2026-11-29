@@ -3,7 +3,7 @@ import { afterLoginPath, afterRegisterPath, safeNext, withNext } from './redirec
 
 describe('safeNext', () => {
   it('acepta rutas internas (con query)', () => {
-    expect(safeNext('/avisos/publicar?tipo=HIRING')).toBe('/avisos/publicar?tipo=HIRING');
+    expect(safeNext('/jobs/new?type=HIRING')).toBe('/jobs/new?type=HIRING');
   });
 
   it('rechaza redirecciones a otros sitios y valores vacíos', () => {
@@ -12,26 +12,26 @@ describe('safeNext', () => {
     }
   });
 
-  it('no vuelve a las páginas de ingreso/registro (evita bucles)', () => {
-    expect(safeNext('/ingresar')).toBeNull();
-    expect(safeNext('/registro?next=/admin')).toBeNull();
+  it('no vuelve a las páginas de ingreso/register (evita bucles)', () => {
+    expect(safeNext('/login')).toBeNull();
+    expect(safeNext('/register?next=/admin')).toBeNull();
   });
 });
 
 describe('destinos tras autenticarse', () => {
   it('respeta la página que pidió sesión', () => {
-    expect(afterLoginPath({ role: 'USER' }, '/mi-cuenta')).toBe('/mi-cuenta');
-    expect(afterRegisterPath('/avisos/publicar')).toBe('/avisos/publicar');
+    expect(afterLoginPath({ role: 'USER' }, '/account')).toBe('/account');
+    expect(afterRegisterPath('/jobs/new')).toBe('/jobs/new');
   });
 
   it('sin destino: admin al panel, usuario a la landing, registro a completar perfil', () => {
     expect(afterLoginPath({ role: 'ADMIN' }, null)).toBe('/admin');
     expect(afterLoginPath({ role: 'USER' }, 'https://malo.com')).toBe('/');
-    expect(afterRegisterPath(null)).toBe('/mi-cuenta?bienvenida=1');
+    expect(afterRegisterPath(null)).toBe('/account?welcome=1');
   });
 
   it('withNext conserva solo destinos seguros', () => {
-    expect(withNext('/registro', '/avisos/publicar')).toBe('/registro?next=%2Favisos%2Fpublicar');
-    expect(withNext('/registro', '//malo.com')).toBe('/registro');
+    expect(withNext('/register', '/jobs/new')).toBe('/register?next=%2Fjobs%2Fnew');
+    expect(withNext('/register', '//malo.com')).toBe('/register');
   });
 });
