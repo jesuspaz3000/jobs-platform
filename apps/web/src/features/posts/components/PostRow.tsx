@@ -38,12 +38,15 @@ export default function PostRow({ post, selected, onSelect }: Props) {
         alignItems: 'flex-start',
         justifyContent: 'flex-start',
         textAlign: 'left',
-        borderLeft: 4,
-        borderColor: selected ? 'primary.main' : 'transparent',
-        bgcolor: selected ? 'action.selected' : 'transparent',
-        transition: 'background-color .15s',
-        '&:hover': { bgcolor: selected ? 'action.selected' : 'action.hover' },
-        '&.Mui-focusVisible': { outline: 2, outlineColor: 'primary.main', outlineOffset: -2 },
+        // Cada aviso es una tarjeta; la elegida lleva el borde amarillo (el anillo no cambia su tamaño).
+        border: 1,
+        borderRadius: 2,
+        borderColor: selected ? 'primary.main' : 'divider',
+        boxShadow: (theme) => (selected ? `0 0 0 1px ${theme.vars?.palette.primary.main}` : 'none'),
+        bgcolor: selected ? 'action.selected' : 'background.paper',
+        transition: 'background-color .15s, border-color .15s',
+        '&:hover': { bgcolor: selected ? 'action.selected' : 'action.hover', borderColor: selected ? 'primary.main' : 'text.disabled' },
+        '&.Mui-focusVisible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
       }}
     >
       <Box

@@ -20,8 +20,11 @@ const arrowSx = {
   '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
 } as const;
 
-/** Deslizar el dedo al menos esto (px) cambia de foto. */
+/** Arrastrar al menos esta parte del ancho de la foto (o SWIPE_MIN px) cambia de foto. */
+const SWIPE_RATIO = 0.2;
 const SWIPE_MIN = 40;
+/** Menos que esto (px) cuenta como click (abre la foto en grande), no como arrastre. */
+const CLICK_SLOP = 6;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -37,8 +40,12 @@ export default function PostPhotos({ images, title }: { images: MediaResponse[];
   const [pos, setPos] = useState(1);
   const [animate, setAnimate] = useState(true);
   const [fullscreen, setFullscreen] = useState<number | null>(null);
-  const touchX = useRef<number | null>(null);
-  // Cuánto arrastró el dedo (px): la tira sigue al dedo y al soltar se acomoda con la animación.
+  // Arrastre con el mouse o el dedo: dónde empezó y si ya se movió lo suficiente para no ser un click.
+  const pointer = useRef<{ id: number; x: number; moved: boolean } | null>(null);
+  // Se movió: el click que llega al soltar no abre la pantalla completa.
+  const dragged = useRef(false);
+  const frame = useRef<HTMLDivElement>(null);
+  // Cuánto se arrastró (px): la tira sigue al mouse/dedo y al soltar se acomoda con la animación.
   const [drag, setDrag] = useState(0);
   if (images.length === 0) return null;
 
@@ -89,21 +96,7 @@ export default function PostPhotos({ images, title }: { images: MediaResponse[];
           bgcolor: 'grey.900',
           aspectRatio: '4 / 3',
         }}
-        onTouchStart={(e) => {
-          if (many) touchX.current = e.touches[0]?.clientX ?? null;
-        }}
-        onTouchMove={(e) => {
-          const start = touchX.current;
-          const x = e.touches[0]?.clientX;
-          if (start != null && x != null) setDrag(x - start);
-        }}
-        onTouchEnd={() => {
-          const dx = drag;
-          touchX.current = null;
-          setDrag(0);
-          if (Math.abs(dx) >= SWIPE_MIN) move(dx < 0 ? 1 : -1);
-          else setAnimate(true); // arrastre corto: vuelve a su lugar deslizando
-        }}
+        ref={frame}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') move(1);
           if (e.key === 'ArrowLeft') move(-1);
@@ -112,9 +105,47 @@ export default function PostPhotos({ images, title }: { images: MediaResponse[];
         {/* Tira con todas las fotos: se desliza hasta la elegida (o sigue al dedo mientras arrastra). */}
         <Box
           onTransitionEnd={handleTransitionEnd}
+          onPointerDown={(e) => {
+            if (!many || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            pointer.current = { id: e.pointerId, x: e.clientX, moved: false };
+            dragged.current = false;
+          }}
+          onPointerMove={(e) => {
+            const p = pointer.current;
+            if (!p || p.id !== e.pointerId) return;
+            const dx = e.clientX - p.x;
+            if (!p.moved && Math.abs(dx) < CLICK_SLOP) return;
+            if (!p.moved) {
+              p.moved = true;
+              dragged.current = true;
+              // Seguir recibiendo el movimiento aunque el mouse salga de la foto.
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }
+            setDrag(dx);
+          }}
+          onPointerUp={(e) => {
+            const p = pointer.current;
+            if (!p || p.id !== e.pointerId) return;
+            pointer.current = null;
+            if (!p.moved) return; // fue un click: lo maneja la foto (pantalla completa)
+            const dx = e.clientX - p.x;
+            const width = frame.current?.clientWidth ?? 0;
+            setDrag(0);
+            if (Math.abs(dx) >= Math.max(SWIPE_MIN, width * SWIPE_RATIO)) move(dx < 0 ? 1 : -1);
+            else setAnimate(true); // arrastre corto: vuelve a su lugar deslizando
+          }}
+          onPointerCancel={() => {
+            pointer.current = null;
+            setDrag(0);
+            setAnimate(true);
+          }}
           sx={{
             display: 'flex',
             height: '100%',
+            // Vertical: el dedo sigue haciendo scroll de la página; horizontal: lo maneja el carrusel.
+            touchAction: 'pan-y',
+            userSelect: 'none',
+            cursor: many ? (drag ? 'grabbing' : 'grab') : 'pointer',
             transform: `translateX(calc(${-offset * 100}% + ${drag}px))`,
             transition: drag || !animate ? 'none' : 'transform .4s cubic-bezier(.25,.8,.25,1)',
             '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
@@ -127,13 +158,21 @@ export default function PostPhotos({ images, title }: { images: MediaResponse[];
             return (
               <ButtonBase
                 key={`${slot}-${img.id}`}
-                onClick={() => setFullscreen(i)}
+                onClick={() => {
+                  // Al soltar después de arrastrar también llega un click: ese no abre la foto.
+                  if (dragged.current) {
+                    dragged.current = false;
+                    return;
+                  }
+                  setFullscreen(i);
+                }}
                 aria-label={`Ver foto ${i + 1} en pantalla completa`}
                 aria-hidden={!visible}
                 tabIndex={visible ? 0 : -1}
                 sx={{
                   flex: '0 0 100%',
                   height: '100%',
+                  cursor: 'inherit',
                   '&.Mui-focusVisible': {
                     outline: 2,
                     outlineColor: 'primary.main',
