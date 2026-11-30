@@ -29,6 +29,23 @@ const NAV = [
   { label: 'Cómo funciona', href: '/#how-it-works' },
 ];
 
+/**
+ * Links a una sección de la landing (/#trades). Si ya estamos en la landing, desliza hasta la
+ * sección en cada click: el router no hace nada cuando la URL no cambia (p. ej. un segundo click
+ * en "Oficios" después de subir con el scroll). Desde otra página, el link navega normalmente.
+ */
+function scrollToSection(event: React.MouseEvent, href: string, delay = 0) {
+  const hash = href.split('#')[1];
+  if (!hash || window.location.pathname !== '/') return;
+  const target = document.getElementById(hash);
+  if (!target) return;
+  event.preventDefault();
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // delay: desde el menú móvil se espera a que se cierre (mientras está abierto bloquea el scroll).
+  setTimeout(() => target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), delay);
+  if (window.location.hash !== `#${hash}`) window.history.replaceState(window.history.state, '', `#${hash}`);
+}
+
 // Barra superior de las páginas públicas (landing, listado de avisos).
 export default function SiteHeader() {
   const open = useUiStore((s) => s.mobileNavOpen);
@@ -50,7 +67,7 @@ export default function SiteHeader() {
 
           <Stack direction="row" spacing={0.5} sx={{ display: { xs: 'none', md: 'flex' } }}>
             {NAV.map((item) => (
-              <Button key={item.href} component={Link} href={item.href} color="inherit">
+              <Button key={item.href} component={Link} href={item.href} color="inherit" onClick={(e) => scrollToSection(e, item.href)}>
                 {item.label}
               </Button>
             ))}
@@ -90,7 +107,7 @@ export default function SiteHeader() {
           </Box>
           <List sx={{ mt: 1 }}>
             {NAV.map((item) => (
-              <ListItemButton key={item.href} component={Link} href={item.href}>
+              <ListItemButton key={item.href} component={Link} href={item.href} onClick={(e) => scrollToSection(e, item.href, 300)}>
                 <ListItemText primary={item.label} />
               </ListItemButton>
             ))}

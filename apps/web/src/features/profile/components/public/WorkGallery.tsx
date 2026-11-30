@@ -4,31 +4,20 @@ import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
-import Dialog from '@mui/material/Dialog';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import AddAPhotoIcon from '@mui/icons-material/AddAPhoto';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import EditIcon from '@mui/icons-material/Edit';
 import PhotoLibraryIcon from '@mui/icons-material/PhotoLibrary';
 import { type PortfolioItemResponse, TRADES } from '@jobs/contracts';
+import Lightbox from '@/components/ui/Lightbox';
 import { mediaSrc } from '@/lib/media';
 
 const meta = (work: PortfolioItemResponse) =>
   [TRADES.find((t) => t.slug === work.tradeSlug)?.name, work.districtName, work.year].filter(Boolean).join(' · ');
 
-const navSx = {
-  position: 'absolute',
-  top: '50%',
-  transform: 'translateY(-50%)',
-  bgcolor: 'rgba(0,0,0,0.55)',
-  color: 'common.white',
-  '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
-} as const;
 
 type OwnerActions = {
   onEdit: (work: PortfolioItemResponse) => void;
@@ -43,9 +32,6 @@ type OwnerActions = {
  */
 export default function WorkGallery({ works, owner }: { works: PortfolioItemResponse[]; owner?: OwnerActions }) {
   const [open, setOpen] = useState<{ work: PortfolioItemResponse; index: number } | null>(null);
-
-  const move = (delta: number) =>
-    setOpen((prev) => prev && { ...prev, index: (prev.index + delta + prev.work.images.length) % prev.work.images.length });
 
   return (
     <>
@@ -153,56 +139,15 @@ export default function WorkGallery({ works, owner }: { works: PortfolioItemResp
         )}
       </Box>
 
-      <Dialog
-        open={!!open}
+      <Lightbox
+        index={open?.index ?? null}
+        images={open?.work.images ?? []}
+        title={open?.work.title ?? ''}
+        subtitle={open ? meta(open.work) : null}
+        caption={open?.work.description}
+        onIndexChange={(index) => setOpen((prev) => prev && { ...prev, index })}
         onClose={() => setOpen(null)}
-        fullScreen
-        slotProps={{ paper: { sx: { bgcolor: 'rgba(8,10,12,0.96)', color: 'common.white' } } }}
-        aria-label={open?.work.title}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowRight') move(1);
-          if (e.key === 'ArrowLeft') move(-1);
-        }}
-      >
-        {open && (
-          <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <Box sx={{ p: 2, display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                <Typography variant="h6" component="h2">
-                  {open.work.title}
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'grey.400' }}>
-                  {[meta(open.work), `Foto ${open.index + 1} de ${open.work.images.length}`].filter(Boolean).join(' · ')}
-                </Typography>
-              </Box>
-              <IconButton aria-label="Cerrar" onClick={() => setOpen(null)} sx={{ color: 'common.white' }}>
-                <CloseIcon />
-              </IconButton>
-            </Box>
-            <Box sx={{ position: 'relative', flexGrow: 1, minHeight: 0, display: 'grid', placeItems: 'center', px: { xs: 0, sm: 8 } }}>
-              <Box
-                component="img"
-                src={mediaSrc(open.work.images[open.index]?.url)}
-                alt={`${open.work.title}, foto ${open.index + 1}`}
-                sx={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', display: 'block' }}
-              />
-              {open.work.images.length > 1 && (
-                <>
-                  <IconButton aria-label="Foto anterior" onClick={() => move(-1)} sx={{ ...navSx, left: 8 }}>
-                    <ChevronLeftIcon fontSize="large" />
-                  </IconButton>
-                  <IconButton aria-label="Foto siguiente" onClick={() => move(1)} sx={{ ...navSx, right: 8 }}>
-                    <ChevronRightIcon fontSize="large" />
-                  </IconButton>
-                </>
-              )}
-            </Box>
-            {open.work.description && (
-              <Typography sx={{ p: 2, color: 'grey.300', maxWidth: 800, mx: 'auto', textAlign: 'center' }}>{open.work.description}</Typography>
-            )}
-          </Box>
-        )}
-      </Dialog>
+      />
     </>
   );
 }

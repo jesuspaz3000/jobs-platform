@@ -41,6 +41,35 @@ describe('API (e2e)', () => {
     await app.close();
   });
 
+  // ---------- Helpers ----------
+
+  /** PNG mínimo válido (cabecera + IHDR); `seed` cambia los bytes para que no sea "la misma foto". */
+  const png = (seed: number) => {
+    const buf = Buffer.alloc(40);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+    buf.writeUInt32BE(13, 8);
+    buf.write('IHDR', 12, 'latin1');
+    buf.writeUInt32BE(800, 16);
+    buf.writeUInt32BE(600, 20);
+    buf.writeUInt32BE(seed, 33);
+    return buf;
+  };
+
+  const newUser = async () => {
+    const agent = request.agent(app.getHttpServer());
+    const phone = testPhone();
+    createdPhones.push(`+51${phone}`);
+    await agent
+      .post('/auth/register')
+      .set('X-Forwarded-For', nextIp())
+      .send({ firstName: 'Pedro', lastName: 'Condori', phone, password: 'clave-segura' })
+      .expect(201);
+    return agent;
+  };
+
+  const upload = (agent: ReturnType<typeof request.agent>, file: Buffer, name = 'foto.png') =>
+    agent.post('/media').set('X-Forwarded-For', nextIp()).attach('file', file, name);
+
   describe('auth', () => {
     const register = (agent: ReturnType<typeof request.agent>, body: Record<string, string>) =>
       agent.post('/auth/register').set('X-Forwarded-For', nextIp()).send(body);
@@ -113,33 +142,6 @@ describe('API (e2e)', () => {
   });
 
   describe('perfil de trabajo y fotos', () => {
-    /** PNG mínimo válido (cabecera + IHDR); `seed` cambia los bytes para que no sea "la misma foto". */
-    const png = (seed: number) => {
-      const buf = Buffer.alloc(40);
-      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
-      buf.writeUInt32BE(13, 8);
-      buf.write('IHDR', 12, 'latin1');
-      buf.writeUInt32BE(800, 16);
-      buf.writeUInt32BE(600, 20);
-      buf.writeUInt32BE(seed, 33);
-      return buf;
-    };
-
-    const newUser = async () => {
-      const agent = request.agent(app.getHttpServer());
-      const phone = testPhone();
-      createdPhones.push(`+51${phone}`);
-      await agent
-        .post('/auth/register')
-        .set('X-Forwarded-For', nextIp())
-        .send({ firstName: 'Pedro', lastName: 'Condori', phone, password: 'clave-segura' })
-        .expect(201);
-      return agent;
-    };
-
-    const upload = (agent: ReturnType<typeof request.agent>, file: Buffer, name = 'foto.png') =>
-      agent.post('/media').set('X-Forwarded-For', nextIp()).attach('file', file, name);
-
     it('sin sesión no se puede ver el perfil ni subir fotos', async () => {
       const server = app.getHttpServer();
       await request(server).get('/me/profile').expect(401);
@@ -248,6 +250,140 @@ describe('API (e2e)', () => {
       await agent.put('/me/profile/trades').send({ trades: [{ slug: 'astronauta', yearsExperience: 1 }] }).expect(400);
       const res = await agent.patch('/me/profile').send({ districtUbigeo: '150101' }).expect(400); // Lima: no habilitada
       expect(res.body.message).toMatch(/^districtUbigeo: /);
+    });
+  });
+
+  describe('avisos', () => {
+    const district = LAUNCH_REGION.districts[0].code;
+    const hiring = (extra: Record<string, unknown> = {}) => ({
+      type: 'HIRING',
+      title: 'Se necesita albañil para casa',
+      description: 'Obra de 2 pisos en Camaná. Pago semanal, se trabaja de lunes a sábado.',
+      tradeSlugs: ['albanil', 'ayudante'],
+      districtUbigeo: district,
+      workersNeeded: 2,
+      payAmount: 90,
+      payPeriod: 'DAY',
+      ...extra,
+    });
+
+    it('sin sesión se puede mirar pero no publicar', async () => {
+      const server = app.getHttpServer();
+      await request(server).get('/posts').expect(200);
+      await request(server).post('/me/posts').send(hiring()).expect(401);
+      await request(server).get('/me/posts').expect(401);
+    });
+
+    it('publica, aparece en el listado filtrado, se edita, pausa, cubre, renueva y borra', async () => {
+      const agent = await newUser();
+      const server = app.getHttpServer();
+      const photo = await upload(agent, png(10)).expect(201);
+
+      const created = await agent.post('/me/posts').send(hiring({ imageIds: [photo.body.id] })).expect(201);
+      const post = created.body;
+      expect(post).toMatchObject({
+        type: 'HIRING',
+        status: 'ACTIVE',
+        isExpired: false,
+        districtName: LAUNCH_REGION.districts[0].name,
+        provinceName: LAUNCH_REGION.province.name,
+        payAmount: 90,
+        trades: expect.arrayContaining([expect.objectContaining({ slug: 'albanil' }), expect.objectContaining({ slug: 'ayudante' })]),
+        cover: { id: photo.body.id },
+        imagesCount: 1,
+        author: { firstName: 'Pedro' },
+      });
+      expect(post.whatsappPhone).toMatch(/^\+519\d{8}$/);
+      // Vence en ~30 días.
+      const days = (new Date(post.expiresAt).getTime() - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(29);
+      expect(days).toBeLessThanOrEqual(30);
+
+      const ids = async (query: string) =>
+        (await request(server).get(`/posts?${query}`).expect(200)).body.items.map((p: { id: number }) => p.id);
+      expect(await ids(`trade=albanil&district=${district}&type=HIRING&pageSize=50`)).toContain(post.id);
+      expect(await ids(`province=${LAUNCH_REGION.province.code}&pageSize=50`)).toContain(post.id);
+      expect(await ids('trade=electricista&pageSize=50')).not.toContain(post.id);
+      expect(await ids('type=AVAILABLE&pageSize=50')).not.toContain(post.id);
+      // Filtros inválidos se ignoran (no rompen el listado).
+      await request(server).get('/posts?type=OTRO&district=xx&page=abc').expect(200);
+
+      // "A tratar" no guarda monto.
+      const edited = await agent
+        .put(`/me/posts/${post.id}`)
+        .send(hiring({ title: 'Se necesitan 3 albañiles', payPeriod: 'NEGOTIABLE', payAmount: 120, workersNeeded: 3 }))
+        .expect(200);
+      expect(edited.body).toMatchObject({ title: 'Se necesitan 3 albañiles', payAmount: null, payPeriod: 'NEGOTIABLE', images: [] });
+
+      // Pausado: fuera del listado y el detalle solo lo ve su autor.
+      await agent.patch(`/me/posts/${post.id}/status`).send({ status: 'PAUSED' }).expect(200);
+      expect(await ids('pageSize=50')).not.toContain(post.id);
+      await request(server).get(`/posts/${post.id}`).expect(404);
+      const own = await agent.get(`/posts/${post.id}`).expect(200);
+      expect(own.body).toMatchObject({ status: 'PAUSED', whatsappPhone: null });
+
+      await agent.patch(`/me/posts/${post.id}/status`).send({ status: 'CLOSED' }).expect(200);
+      const renewed = await agent.post(`/me/posts/${post.id}/renew`).expect(200);
+      expect(renewed.body.status).toBe('ACTIVE');
+      expect(await ids('pageSize=50')).toContain(post.id);
+
+      const mine = await agent.get('/me/posts').expect(200);
+      expect(mine.body.map((p: { id: number }) => p.id)).toEqual([post.id]);
+
+      await agent.delete(`/me/posts/${post.id}`).expect(204);
+      await request(server).get(`/posts/${post.id}`).expect(404);
+    });
+
+    it('modalidad de pago: contrato con estimado o a cotizar; jornal y sueldo con monto', async () => {
+      const agent = await newUser();
+      const quote = await agent.post('/me/posts').send(hiring({ payPeriod: 'CONTRACT', payAmount: null })).expect(201);
+      expect(quote.body).toMatchObject({ payPeriod: 'CONTRACT', payAmount: null });
+      const estimate = await agent.post('/me/posts').send(hiring({ payPeriod: 'CONTRACT', payAmount: 15000 })).expect(201);
+      expect(estimate.body).toMatchObject({ payPeriod: 'CONTRACT', payAmount: 15000 });
+      await agent.post('/me/posts').send(hiring({ payPeriod: 'MONTH', payAmount: 2400 })).expect(201);
+
+      for (const payPeriod of ['DAY', 'WEEK', 'MONTH']) {
+        const res = await agent.post('/me/posts').send(hiring({ payPeriod, payAmount: null })).expect(400);
+        expect(res.body.message).toEqual(expect.arrayContaining([expect.stringMatching(/^payAmount: /)]));
+      }
+      await agent.post('/me/posts').send(hiring({ payPeriod: 'JOB' })).expect(400); // nombre viejo
+    });
+
+    it('valida el aviso y no deja tocar avisos ajenos', async () => {
+      const owner = await newUser();
+      const other = await newUser();
+
+      const bad = await owner.post('/me/posts').send(hiring({ tradeSlugs: [], payAmount: null, title: 'x' })).expect(400);
+      const fields = (bad.body.message as string[]).map((m) => m.split(':')[0]);
+      expect(fields).toEqual(expect.arrayContaining(['tradeSlugs', 'title']));
+      await owner.post('/me/posts').send(hiring({ districtUbigeo: '150101' })).expect(400); // Lima: no habilitada
+
+      const otherPhoto = await upload(other, png(11)).expect(201);
+      await owner.post('/me/posts').send(hiring({ imageIds: [otherPhoto.body.id] })).expect(400);
+
+      const { body: post } = await owner.post('/me/posts').send(hiring()).expect(201);
+      await other.put(`/me/posts/${post.id}`).send(hiring()).expect(404);
+      await other.patch(`/me/posts/${post.id}/status`).send({ status: 'PAUSED' }).expect(404);
+      await other.delete(`/me/posts/${post.id}`).expect(404);
+    });
+
+    it('moderación: solo administradores; un aviso dado de baja desaparece y el autor no lo puede reactivar', async () => {
+      const author = await newUser();
+      const admin = await newUser();
+      const { body: adminMe } = await admin.get('/auth/me').expect(200);
+      await app.get<Database>(DB).update(users).set({ role: 'ADMIN' }).where(inArray(users.id, [adminMe.user.id]));
+
+      const { body: post } = await author.post('/me/posts').send(hiring({ type: 'AVAILABLE', workersNeeded: 5 })).expect(201);
+      expect(post.workersNeeded).toBeNull(); // solo aplica a "Se necesita"
+
+      await author.get('/admin/posts').expect(404); // no revela que existe
+      const listed = await admin.get(`/admin/posts?q=${encodeURIComponent('albañil')}&pageSize=100`).expect(200);
+      expect(listed.body.items.map((p: { id: number }) => p.id)).toContain(post.id);
+
+      await admin.patch(`/admin/posts/${post.id}/status`).send({ status: 'HIDDEN' }).expect(200);
+      await request(app.getHttpServer()).get(`/posts/${post.id}`).expect(404);
+      await author.patch(`/me/posts/${post.id}/status`).send({ status: 'ACTIVE' }).expect(403);
+      await author.post(`/me/posts/${post.id}/renew`).expect(403);
     });
   });
 

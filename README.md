@@ -35,9 +35,12 @@ npm run dev:web           # Web en http://localhost:3000
 ## Rutas de la web
 
 - `/`: landing pública
-- `/jobs`: listado de avisos (`?type=&trade=&district=`)
+- `/jobs`: listado de avisos (`?type=&trade=&district=&province=&page=`); sin provincia usa la zona elegida
+- `/jobs/{id}`: detalle con WhatsApp; `/jobs/{id}/edit`: editar (solo el autor)
 - `/login` y `/register`: ingreso y registro
 - `/jobs/new` y `/account`: requieren sesión
+- `/account/jobs`: mis avisos (pausar, cubierto, renovar, editar, borrar)
+- `/admin/jobs`: moderación de avisos (dar de baja o restaurar)
 - `/account/profile`: perfil de trabajo guiado ("CV sin papeles") con fotos de sus trabajos
 - `/profile/{id}`: perfil público para compartir; el dueño lo edita ahí mismo, parte por parte
 - URLs, anclas y parámetros en inglés; los textos de la interfaz, en español
@@ -53,6 +56,15 @@ npm run dev:web           # Web en http://localhost:3000
   ```bash
   npm run admin:create -- --phone 987654321 --first Nombre --last Apellido
   ```
+
+## Avisos
+
+- Dos tipos: **Se necesita** (busca personal) y **Disponible** (ofrece su trabajo).
+- Modalidad de pago: por contrato (presupuesto estimado o "a cotizar"), jornal, sueldo fijo (semanal/mensual) o a tratar.
+  Al publicar se sugiere según el oficio (maestros y contratistas: contrato; ayudantes: jornal; operarios: sueldo).
+- Contacto por WhatsApp con el celular de la cuenta, con un mensaje ya escrito que menciona el aviso.
+- Vencen a los 30 días (`POST_TTL_DAYS`) y se renuevan con un toque. Máximo 10 abiertos por cuenta.
+- Estados: activo, pausado, cubierto y dado de baja (moderación: el autor ya no lo puede cambiar).
 
 ## Fotos
 

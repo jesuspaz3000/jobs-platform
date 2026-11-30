@@ -5,13 +5,19 @@ import Button, { type ButtonProps } from '@mui/material/Button';
 import Snackbar from '@mui/material/Snackbar';
 import ShareIcon from '@mui/icons-material/Share';
 
-type Props = { title: string; text: string; path: string } & Pick<ButtonProps, 'variant' | 'color' | 'fullWidth' | 'size'>;
+type Props = {
+  title: string;
+  text: string;
+  path: string;
+  /** Texto del botón ("Compartir perfil", "Compartir aviso"). */
+  label?: string;
+} & Pick<ButtonProps, 'variant' | 'color' | 'fullWidth' | 'size'>;
 
 /**
- * Compartir el link del perfil. En el celular abre el menú nativo (WhatsApp, Facebook...);
+ * Compartir un link (perfil, aviso). En el celular abre el menú nativo (WhatsApp, Facebook...);
  * en la computadora copia el link.
  */
-export default function ShareProfileButton({ title, text, path, ...buttonProps }: Props) {
+export default function ShareButton({ title, text, path, label = 'Compartir', ...buttonProps }: Props) {
   const [copied, setCopied] = useState(false);
 
   const share = async () => {
@@ -32,7 +38,7 @@ export default function ShareProfileButton({ title, text, path, ...buttonProps }
   return (
     <>
       <Button startIcon={<ShareIcon />} onClick={() => void share()} {...buttonProps}>
-        Compartir perfil
+        {label}
       </Button>
       <Snackbar
         open={copied}

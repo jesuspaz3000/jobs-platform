@@ -1,12 +1,11 @@
 import type {
-  MediaResponse,
   MyProfileResponse,
   PortfolioItemInput,
   SetProfileTradesInput,
   UpdateProfileInput,
 } from '@jobs/contracts';
 import { http } from '@/lib/http';
-import { compressImage } from '../lib/compress-image';
+import { uploadPhoto } from '@/lib/images/upload-photo';
 
 // Perfil de trabajo del usuario con sesión. Cada operación devuelve el perfil completo.
 export const profileApi = {
@@ -18,10 +17,5 @@ export const profileApi = {
   deleteWork: (id: number) => http.delete<MyProfileResponse>(`/me/portfolio/${id}`),
 
   /** Comprime la foto en el navegador y la sube. */
-  uploadPhoto: async (file: File): Promise<MediaResponse> => {
-    const blob = await compressImage(file);
-    const form = new FormData();
-    form.append('file', blob, 'foto.jpg');
-    return http.upload<MediaResponse>('/media', form);
-  },
+  uploadPhoto,
 };

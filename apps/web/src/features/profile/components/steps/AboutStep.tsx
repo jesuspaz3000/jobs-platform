@@ -15,11 +15,11 @@ import Typography from '@mui/material/Typography';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import { experienceLabel, type MyProfileResponse, updateProfileSchema } from '@jobs/contracts';
+import DistrictField from '@/components/forms/DistrictField';
+import PhotoInput from '@/components/forms/PhotoInput';
 import { mediaSrc } from '@/lib/media';
 import { profileApi } from '../../api/profile.api';
 import { errorMessage, useStepSave } from '../../hooks/useStepSave';
-import DistrictField from '../DistrictField';
-import PhotoInput from '../PhotoInput';
 import StepActions from '../StepActions';
 
 type Props = {

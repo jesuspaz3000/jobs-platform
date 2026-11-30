@@ -4,10 +4,13 @@ export const routes = {
   home: '/',
   posts: '/jobs',
   newPost: '/jobs/new',
+  post: (id: number) => `/jobs/${id}`,
+  editPost: (id: number) => `/jobs/${id}/edit`,
   login: '/login',
   register: '/register',
   account: '/account',
   profile: '/account/profile',
+  myPosts: '/account/jobs',
   /** Perfil público (link para compartir). */
   publicProfile: (id: number) => `/profile/${id}`,
   admin: {

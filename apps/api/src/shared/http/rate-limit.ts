@@ -20,6 +20,9 @@ export const AUTH_LIMITS = {
 /** Subida de imágenes por IP (fotos de perfil, trabajos y avisos). */
 export const UPLOAD_LIMIT = { ttl: HOUR, limit: 120 } as const;
 
+/** Publicar avisos por IP (además del máximo de avisos abiertos por cuenta). */
+export const POST_CREATE_LIMIT = { ttl: HOUR, limit: 20 } as const;
+
 @Module({
   imports: [
     ThrottlerModule.forRoot({

@@ -14,3 +14,8 @@ export const ReqMeta = createParamDecorator((_: unknown, ctx: ExecutionContext):
   const req = ctx.switchToHttp().getRequest<Request>();
   return { ipAddress: req.ip, userAgent: req.get('user-agent')?.slice(0, 500) };
 });
+
+/** AuthContext si hay sesión válida, o undefined (para rutas @Public() que cambian según quién mira). */
+export const OptionalAuth = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthContext | undefined => {
+  return ctx.switchToHttp().getRequest<Request>().auth;
+});

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { MyProfileResponse } from '@jobs/contracts';
 import { ApiError } from '@/lib/http';
-import { UnsupportedImageError } from '../lib/compress-image';
+import { UnsupportedImageError } from '@/lib/images/compress-image';
 
 /** Mensaje para mostrar de cualquier error (API, foto que no se pudo abrir, red). */
 export function errorMessage(error: unknown): string {

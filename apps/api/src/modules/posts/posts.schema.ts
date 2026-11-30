@@ -2,6 +2,7 @@ import { date, index, integer, numeric, pgTable, primaryKey, text, varchar } fro
 import { fk, id, timestamps, tsz } from '../../shared/database/columns.js';
 import { districts } from '../locations/locations.schema.js';
 import { users } from '../identity/identity.schema.js';
+import { media } from '../media/media.schema.js';
 import { trades } from '../trades/trades.schema.js';
 
 // ------------------------------------------------------------
@@ -30,11 +31,13 @@ export const posts = pgTable(
     workersNeeded: integer(),
     /** Monto en soles (PEN). NULL = a tratar. */
     payAmount: numeric({ precision: 10, scale: 2 }),
-    payPeriod: varchar({ length: 20 }).notNull().default('NEGOTIABLE'), // DAY | WEEK | JOB | NEGOTIABLE
+    payPeriod: varchar({ length: 20 }).notNull().default('NEGOTIABLE'), // DAY (jornal) | CONTRACT | WEEK | MONTH | NEGOTIABLE
     startDate: date({ mode: 'string' }),
-    /** WhatsApp de contacto para este aviso (si no, se usa el del perfil). */
+    /** Por cuánto tiempo es el trabajo: DAYS | WEEKS | MONTHS | PERMANENT (aproximado). */
+    duration: varchar({ length: 20 }),
+    /** Reservado: otro WhatsApp para este aviso. Hoy se usa siempre el celular de la cuenta. */
     contactPhone: varchar({ length: 20 }),
-    status: varchar({ length: 20 }).notNull().default('ACTIVE'), // ACTIVE | CLOSED | HIDDEN
+    status: varchar({ length: 20 }).notNull().default('ACTIVE'), // ACTIVE | PAUSED | CLOSED | HIDDEN
     viewsCount: integer().notNull().default(0),
     /** Vence automáticamente para que el listado no se llene de avisos viejos. */
     expiresAt: tsz(),
@@ -61,22 +64,17 @@ export const postTrades = pgTable(
   (t) => [primaryKey({ columns: [t.postId, t.tradeId] }), index('post_trades_trade_idx').on(t.tradeId)],
 );
 
-/** Fotos del aviso: lo que se quiere construir, el avance de obra o trabajos anteriores. */
+/** Fotos del aviso (lo que se quiere construir, el avance de obra o trabajos anteriores). */
 export const postImages = pgTable(
   'post_images',
   {
-    id: id(),
     postId: fk()
       .notNull()
       .references(() => posts.id, { onDelete: 'cascade' }),
-    /** Ruta relativa dentro del almacenamiento (MEDIA_STORAGE_ROOT o bucket). */
-    storageKey: varchar({ length: 500 }).notNull(),
-    mimeType: varchar({ length: 50 }).notNull(),
-    sizeBytes: integer().notNull(),
-    width: integer(),
-    height: integer(),
+    mediaId: fk()
+      .notNull()
+      .references(() => media.id, { onDelete: 'cascade' }),
     position: integer().notNull().default(0),
-    ...timestamps,
   },
-  (t) => [index('post_images_post_idx').on(t.postId, t.position)],
+  (t) => [primaryKey({ columns: [t.postId, t.mediaId] }), index('post_images_media_idx').on(t.mediaId)],
 );

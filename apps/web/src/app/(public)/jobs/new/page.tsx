@@ -1,17 +1,38 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import Container from '@mui/material/Container';
-import PagePlaceholder from '@/components/layout/PagePlaceholder';
+import Typography from '@mui/material/Typography';
+import { postTypeSchema } from '@jobs/contracts';
+import FreshOnNavigation from '@/components/providers/FreshOnNavigation';
+import { routes } from '@/config/routes';
+import { getServerMe } from '@/features/auth/api/auth.server';
+import { PostForm } from '@/features/posts';
 
 export const metadata: Metadata = { title: 'Publicar aviso' };
 
-// Formulario para publicar un aviso (requiere sesión: ver src/proxy.ts).
-export default function NewPostPage() {
+// Publicar un aviso (requiere sesión: el proxy lo chequea y aquí se confirma con la API).
+async function NewPostContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [me, params] = await Promise.all([getServerMe().catch(() => null), searchParams]);
+  const type = postTypeSchema.safeParse(params.type);
+  if (!me) redirect(`${routes.login}?next=${encodeURIComponent(routes.newPost)}`);
   return (
-    <Container maxWidth="md" sx={{ py: 6 }}>
-      <PagePlaceholder
-        title="Publicar aviso"
-        description="Formulario de aviso: tipo, oficios, distrito, pago, fotos y contacto por WhatsApp."
-      />
+    <FreshOnNavigation>
+      <PostForm initialType={type.success ? type.data : undefined} />
+    </FreshOnNavigation>
+  );
+}
+
+export default function NewPostPage({ searchParams }: PageProps<'/jobs/new'>) {
+  return (
+    <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 } }}>
+      <Typography variant="h3" component="h1" sx={{ fontSize: { xs: '2rem', md: '2.5rem' } }}>
+        Publicar aviso
+      </Typography>
+      <Typography sx={{ color: 'text.secondary', mt: 0.5, mb: 3 }}>Gratis. Lo llenas en un par de minutos desde el celular.</Typography>
+      <Suspense>
+        <NewPostContent searchParams={searchParams} />
+      </Suspense>
     </Container>
   );
 }

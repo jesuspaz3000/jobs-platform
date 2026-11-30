@@ -33,7 +33,12 @@ const SHORTCUTS = [
     text: 'Busca personal para tu obra o avisa que estás disponible.',
     href: routes.newPost,
   },
-  { icon: <CampaignIcon fontSize="large" />, title: 'Mis avisos', text: 'Edita, cierra o vuelve a publicar.', href: null },
+  {
+    icon: <CampaignIcon fontSize="large" />,
+    title: 'Mis avisos',
+    text: 'Pausa, marca como cubierto, renueva o edita tus avisos.',
+    href: routes.myPosts,
+  },
   { icon: <ChatIcon fontSize="large" />, title: 'Mensajes', text: 'Conversaciones con clientes y trabajadores.', href: null },
 ];
 

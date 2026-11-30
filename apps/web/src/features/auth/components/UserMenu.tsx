@@ -10,17 +10,17 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
+import CampaignIcon from '@mui/icons-material/Campaign';
 import LogoutIcon from '@mui/icons-material/Logout';
 import PersonIcon from '@mui/icons-material/Person';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import type { SessionUser } from '@jobs/contracts';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
+import { initials } from '@/lib/person';
 import { mediaSrc } from '@/lib/media';
 import LogoutDialog from './LogoutDialog';
 
-export const initials = (u: Pick<SessionUser, 'firstName' | 'lastName'>) =>
-  `${u.firstName[0] ?? ''}${u.lastName[0] ?? ''}`.toUpperCase();
 
 /** Avatar del usuario con su menú (Mi cuenta, Panel admin si corresponde, Salir). */
 export default function UserMenu({ user }: { user: SessionUser }) {
@@ -70,6 +70,12 @@ export default function UserMenu({ user }: { user: SessionUser }) {
             <VisibilityIcon fontSize="small" />
           </ListItemIcon>
           Mi perfil público
+        </MenuItem>
+        <MenuItem component={Link} href={routes.myPosts} onClick={close}>
+          <ListItemIcon>
+            <CampaignIcon fontSize="small" />
+          </ListItemIcon>
+          Mis avisos
         </MenuItem>
         {user.role === 'ADMIN' && (
           <MenuItem component={Link} href={routes.admin.home} onClick={close}>

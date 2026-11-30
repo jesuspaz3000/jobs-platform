@@ -43,6 +43,27 @@
       "when": 1795903790020,
       "tag": "0005_profile_portfolio",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795917539187,
+      "tag": "0006_posts_drop_old_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795917550358,
+      "tag": "0007_posts_images_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795922548771,
+      "tag": "0008_pay_contract",
+      "breakpoints": true
     }
   ]
 }

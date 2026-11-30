@@ -5,6 +5,7 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
 import { profileIdSchema } from '@jobs/contracts';
+import FreshOnNavigation from '@/components/providers/FreshOnNavigation';
 import { PublicProfileView } from '@/features/profile';
 import { getServerMe } from '@/features/auth/api/auth.server';
 import { getPublicProfile, getServerProfile } from '@/features/profile/api/profile.server';
@@ -35,7 +36,11 @@ async function ProfileContent({ params }: { params: Promise<{ id: string }> }) {
   if (!profile) notFound();
   // El dueño ve su perfil igual que un cliente, pero con "Editar" en cada parte.
   const editable = me?.user.id === profile.id ? await getServerProfile() : null;
-  return <PublicProfileView profile={profile} editable={editable} />;
+  return (
+    <FreshOnNavigation>
+      <PublicProfileView profile={profile} editable={editable} />
+    </FreshOnNavigation>
+  );
 }
 
 export default function PublicProfilePage({ params }: PageProps<'/profile/[id]'>) {

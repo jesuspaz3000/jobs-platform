@@ -29,11 +29,12 @@ import {
   type PublicProfileResponse,
 } from '@jobs/contracts';
 import HazardStripe from '@/components/ui/HazardStripe';
+import ShareButton from '@/components/ui/ShareButton';
 import TextLink from '@/components/ui/TextLink';
 import { DEFAULT_TRADE_ICON, TRADE_ICONS } from '@/components/ui/trade-icons';
 import { routes } from '@/config/routes';
 import { APP_NAME } from '@/config/site';
-import { initials } from '@/features/auth';
+import { initials } from '@/lib/person';
 import { mediaSrc } from '@/lib/media';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import DeleteWorkDialog from '../DeleteWorkDialog';
@@ -42,7 +43,6 @@ import AboutStep from '../steps/AboutStep';
 import SkillsStep from '../steps/SkillsStep';
 import TradesStep from '../steps/TradesStep';
 import WorkDialog from '../WorkDialog';
-import ShareProfileButton from './ShareProfileButton';
 import WorkGallery from './WorkGallery';
 
 const WHATSAPP_GREEN = '#25D366';
@@ -304,7 +304,7 @@ function ProfileBody({ profile, edit }: { profile: PublicProfileResponse; edit?:
                       : `Prefiere que lo contacten por el chat de ${APP_NAME} (muy pronto).`}
                   </Typography>
                 )}
-                <ShareProfileButton title={fullName} text={shareText} path={path} variant="outlined" color="secondary" />
+                <ShareButton title={fullName} text={shareText} path={path} label="Compartir perfil" variant="outlined" color="secondary" />
               </Stack>
             </Grid>
           </Grid>

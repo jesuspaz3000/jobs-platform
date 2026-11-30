@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
+import FreshOnNavigation from '@/components/providers/FreshOnNavigation';
 import { routes } from '@/config/routes';
 import { ProfileEditor } from '@/features/profile';
 import { getServerProfile } from '@/features/profile/api/profile.server';
@@ -14,7 +15,11 @@ export const metadata: Metadata = { title: 'Mi perfil de trabajo', robots: { ind
 async function ProfileLoader() {
   const profile = await getServerProfile();
   if (!profile) redirect(`${routes.login}?next=${encodeURIComponent(routes.profile)}`);
-  return <ProfileEditor initial={profile} />;
+  return (
+    <FreshOnNavigation>
+      <ProfileEditor initial={profile} />
+    </FreshOnNavigation>
+  );
 }
 
 export default function ProfilePage() {

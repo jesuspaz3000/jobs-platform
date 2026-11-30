@@ -7,7 +7,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PlaceIcon from '@mui/icons-material/Place';
 import { useRegionStore } from '@/features/region';
-import { useDistrictOptions } from '../hooks/useDistrictOptions';
+import { useDistrictOptions } from './useDistrictOptions';
 
 type Props = {
   label: string;
