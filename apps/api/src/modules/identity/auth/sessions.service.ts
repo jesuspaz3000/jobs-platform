@@ -74,8 +74,8 @@ export class SessionsService {
   }
 
   /** Cierra todas las sesiones de un usuario (cambio de contraseña, suspensión). */
-  async revokeAllForUser(userId: number): Promise<void> {
-    await this.db
+  async revokeAllForUser(userId: number, tx: Database | Tx = this.db): Promise<void> {
+    await tx
       .update(userSessions)
       .set({ revokedAt: new Date() })
       .where(and(eq(userSessions.userId, userId), isNull(userSessions.revokedAt)));

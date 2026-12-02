@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { DatabaseModule } from '../../shared/database/database.module.js';
+import { MailModule } from '../../shared/mail/mail.module.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
+import { PasswordResetService } from './auth/password-reset.service.js';
 import { PasswordService } from './auth/password.service.js';
 import { RolesGuard } from './auth/roles.guard.js';
 import { SessionGuard } from './auth/session.guard.js';
@@ -10,11 +12,12 @@ import { SessionsService } from './auth/sessions.service.js';
 import { IdentityRepository } from './identity.repository.js';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, MailModule],
   controllers: [AuthController],
   providers: [
     IdentityRepository,
     PasswordService,
+    PasswordResetService,
     SessionsService,
     AuthService,
     // Guards globales, en este orden: 1) sesión (toda la API exige sesión salvo @Public()),

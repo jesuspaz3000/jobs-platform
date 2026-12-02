@@ -1,8 +1,20 @@
-import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { type LoginInput, loginSchema, type MeResponse, type RegisterInput, registerSchema } from '@jobs/contracts';
+import {
+  type ChangeEmailInput,
+  changeEmailSchema,
+  type ForgotPasswordInput,
+  forgotPasswordSchema,
+  type LoginInput,
+  loginSchema,
+  type MeResponse,
+  type RegisterInput,
+  registerSchema,
+  type ResetPasswordInput,
+  resetPasswordSchema,
+} from '@jobs/contracts';
 import type { Response } from 'express';
 import type { Env } from '../../../config/env.schema.js';
 import { CurrentAuth, ReqMeta } from '../../../shared/http/current-auth.decorator.js';
@@ -11,12 +23,14 @@ import { AUTH_LIMITS } from '../../../shared/http/rate-limit.js';
 import type { AuthContext, RequestMeta } from '../../../shared/http/request-context.js';
 import { clearSessionCookie, setSessionCookie } from '../../../shared/http/session-cookie.js';
 import { AuthService } from './auth.service.js';
+import { PasswordResetService } from './password-reset.service.js';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -51,6 +65,39 @@ export class AuthController {
     const { token, expiresAt, me } = await this.auth.login(body, meta);
     setSessionCookie(res, token, expiresAt, this.secureCookies);
     return me;
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(204)
+  @Throttle({ default: AUTH_LIMITS.forgotPassword })
+  @ApiOperation({ summary: 'Enviar al correo de la cuenta un enlace para cambiar la contraseña (responde igual exista o no)' })
+  forgotPassword(@Body({ schema: forgotPasswordSchema }) body: ForgotPasswordInput): void {
+    this.passwordReset.request(body);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(204)
+  @Throttle({ default: AUTH_LIMITS.resetPassword })
+  @ApiOperation({ summary: 'Cambiar la contraseña con el enlace recibido; cierra todas las sesiones' })
+  async resetPassword(
+    @Body({ schema: resetPasswordSchema }) body: ResetPasswordInput,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.passwordReset.reset(body);
+    clearSessionCookie(res, this.secureCookies);
+  }
+
+  @Put('email')
+  @Throttle({ default: AUTH_LIMITS.changeEmail })
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Agregar o cambiar el correo de la cuenta (pide la contraseña)' })
+  changeEmail(
+    @CurrentAuth() auth: AuthContext,
+    @Body({ schema: changeEmailSchema }) body: ChangeEmailInput,
+  ): Promise<MeResponse> {
+    return this.auth.changeEmail(auth.user.id, body);
   }
 
   @Post('logout')

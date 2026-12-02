@@ -66,6 +66,24 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.output<typeof loginSchema>;
 
+export const forgotPasswordSchema = z.object({
+  /** Celular o correo. El enlace siempre va al correo de la cuenta. */
+  identifier: z.string().trim().min(1, 'Ingresa tu celular o correo').max(255),
+});
+export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(128),
+  password: passwordSchema,
+});
+export type ResetPasswordInput = z.output<typeof resetPasswordSchema>;
+
+export const changeEmailSchema = z.object({
+  email: emailSchema,
+  currentPassword: z.string().min(1, 'Ingresa tu contraseña').max(128),
+});
+export type ChangeEmailInput = z.output<typeof changeEmailSchema>;
+
 // ---------- Responses ----------
 
 export type SessionUser = {

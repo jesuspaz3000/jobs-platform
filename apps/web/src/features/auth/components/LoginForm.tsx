@@ -68,6 +68,10 @@ export default function LoginForm() {
         helperText={fieldErrors.password}
       />
 
+      <Typography variant="body2" sx={{ textAlign: 'right' }}>
+        <TextLink href={routes.forgotPassword}>¿Olvidaste tu contraseña?</TextLink>
+      </Typography>
+
       <Button type="submit" variant="contained" size="large" disabled={submitting} fullWidth>
         {submitting ? 'Ingresando…' : 'Ingresar'}
       </Button>

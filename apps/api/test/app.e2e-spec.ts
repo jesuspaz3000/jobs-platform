@@ -7,7 +7,9 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { LAUNCH_REGION, TRADES } from '@jobs/contracts';
 import { AppModule } from './../src/app.module.js';
-import { users } from './../src/modules/identity/identity.schema.js';
+import { hashToken } from './../src/modules/identity/auth/session-token.js';
+import { passwordResetTokens, users } from './../src/modules/identity/identity.schema.js';
+import { Mailer, type MailMessage } from './../src/shared/mail/mailer.js';
 import { DB, type Database } from './../src/shared/database/database.module.js';
 
 // Requiere PostgreSQL en marcha (npm run db:up) con las migraciones aplicadas (npm run db:migrate).
@@ -22,10 +24,14 @@ const testPhone = () => `9${String(Date.now() + ipCounter).slice(-8)}`;
 
 describe('API (e2e)', () => {
   let app: INestApplication<App>;
+  const mails: MailMessage[] = [];
   const createdPhones: string[] = [];
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(Mailer)
+      .useValue({ send: (mail: MailMessage) => Promise.resolve(void mails.push(mail)) })
+      .compile();
     app = moduleFixture.createNestApplication();
     (app as unknown as NestExpressApplication).set('trust proxy', true);
     app.use(cookieParser());
@@ -127,6 +133,74 @@ describe('API (e2e)', () => {
         .send({ identifier: email, password: 'clave-segura' }).expect(200);
       await request(server).post('/auth/login').set('X-Forwarded-For', nextIp())
         .send({ identifier: phone, password: 'otra-clave' }).expect(401);
+    });
+
+    it('recupera la contraseña por correo: un solo uso, cierra sesiones y máximo 3 correos por hora', async () => {
+      const agent = await newUser();
+      const { phone } = (await agent.get('/auth/me').expect(200)).body.user as { phone: string };
+      const email = `reset-${phone.slice(3)}@example.com`;
+      const server = app.getHttpServer();
+      const post = (path: string, body: object) => request(server).post(path).set('X-Forwarded-For', nextIp()).send(body);
+      const mine = () => mails.filter((m) => m.to === email);
+      const tokenOf = (mail: MailMessage) => /#token=([\w-]+)/.exec(mail.text)![1];
+      const waitMails = (n: number) => vi.waitFor(() => expect(mine()).toHaveLength(n), 3000);
+
+      // Sin correo y cuenta inexistente: misma respuesta, sin envío.
+      const before = mails.length;
+      await post('/auth/forgot-password', { identifier: phone }).expect(204);
+      await post('/auth/forgot-password', { identifier: 'nadie@example.com' }).expect(204);
+
+      const putEmail = (value: string, currentPassword: string) => agent.put('/auth/email').send({ email: value, currentPassword });
+      await request(server).put('/auth/email').send({ email, currentPassword: 'clave-segura' }).expect(401);
+      const wrong = await putEmail(email, 'otra-clave').expect(400);
+      expect(wrong.body.message).toMatch(/^currentPassword: /);
+      await putEmail(email, 'clave-segura').expect(200);
+      expect(mails).toHaveLength(before);
+
+      const other = await newUser();
+      await other.put('/auth/email').send({ email, currentPassword: 'clave-segura' }).expect(409);
+
+      await post('/auth/forgot-password', { identifier: phone }).expect(204);
+      await waitMails(1);
+      const old = tokenOf(mine()[0]);
+      // Guardar el correo de nuevo anula los enlaces anteriores.
+      await putEmail(email, 'clave-segura').expect(200);
+      await post('/auth/reset-password', { token: old, password: 'clave-nueva-1' }).expect(400);
+
+      await post('/auth/forgot-password', { identifier: email }).expect(204);
+      await waitMails(2);
+      await post('/auth/forgot-password', { identifier: email }).expect(204);
+      await waitMails(3);
+      await post('/auth/forgot-password', { identifier: email }).expect(204);
+
+      const [second, third] = mine().slice(1).map(tokenOf);
+      await post('/auth/reset-password', { token: second, password: 'corta' }).expect(400);
+      // El mismo enlace dos veces a la vez: solo uno gana.
+      const both = await Promise.all([1, 2].map((n) => post('/auth/reset-password', { token: second, password: `clave-nueva-${n}` })));
+      expect(both.map((r) => r.status)).toEqual(expect.arrayContaining([204, 400]));
+      const winner = `clave-nueva-${both[0].status === 204 ? 1 : 2}`;
+      await post('/auth/reset-password', { token: third, password: 'clave-nueva-3' }).expect(400);
+
+      await agent.get('/auth/me').expect(401);
+      await post('/auth/login', { identifier: phone, password: 'clave-segura' }).expect(401);
+      await post('/auth/login', { identifier: phone, password: winner }).expect(200);
+      expect(mine()).toHaveLength(3);
+    });
+
+    it('un enlace vencido no sirve', async () => {
+      const agent = await newUser();
+      const { id } = (await agent.get('/auth/me').expect(200)).body.user as { id: number };
+      const token = `vencido-${id}`;
+      await app
+        .get<Database>(DB)
+        .insert(passwordResetTokens)
+        .values({ userId: id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() - 1000) });
+      await request(app.getHttpServer())
+        .post('/auth/reset-password')
+        .set('X-Forwarded-For', nextIp())
+        .send({ token, password: 'clave-nueva-1' })
+        .expect(400);
+      await agent.get('/auth/me').expect(200);
     });
 
     it('registro con datos inválidos responde 400 con errores por campo', async () => {

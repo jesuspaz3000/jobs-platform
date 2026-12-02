@@ -1,7 +1,7 @@
 import type { SessionUser } from '@jobs/contracts';
 import { routes } from '@/config/routes';
 
-const AUTH_PAGES = [routes.login, routes.register];
+const AUTH_PAGES = [routes.login, routes.register, routes.forgotPassword, routes.resetPassword];
 
 /**
  * Valida el ?next= del login: solo rutas internas ("/algo"). Rechaza "//otro.com", "/\otro.com"

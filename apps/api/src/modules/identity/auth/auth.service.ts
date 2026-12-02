@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -7,7 +8,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { type LoginInput, type MeResponse, mediaPath, type RegisterInput, type SessionUser, type UserRole } from '@jobs/contracts';
+import { type ChangeEmailInput, type LoginInput, type MeResponse, mediaPath, type RegisterInput, type SessionUser, type UserRole } from '@jobs/contracts';
 import { isUniqueViolation } from '../../../shared/database/pg-errors.js';
 import type { AuthContext, RequestMeta } from '../../../shared/http/request-context.js';
 import { IdentityRepository } from '../identity.repository.js';
@@ -103,6 +104,25 @@ export class AuthService {
 
   async logout(auth: AuthContext): Promise<void> {
     await this.sessions.revoke(auth.sessionId);
+  }
+
+  /** Agrega o cambia el correo. Pide la contraseña: con el correo se puede recuperar la cuenta. */
+  async changeEmail(userId: number, input: ChangeEmailInput): Promise<MeResponse> {
+    const user = await this.repo.findUserById(userId);
+    if (!(await this.passwords.verify(user?.passwordHash, input.currentPassword))) {
+      throw new BadRequestException('currentPassword: Contraseña incorrecta');
+    }
+    try {
+      await this.repo.transaction(async (tx) => {
+        await this.repo.setEmail(userId, input.email, tx);
+        // Los enlaces enviados al correo anterior dejan de servir.
+        await this.repo.invalidateResetTokens(userId, tx);
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'users_email_unique')) throw new ConflictException(EMAIL_TAKEN);
+      throw error;
+    }
+    return this.me(userId);
   }
 
   async me(userId: number): Promise<MeResponse> {

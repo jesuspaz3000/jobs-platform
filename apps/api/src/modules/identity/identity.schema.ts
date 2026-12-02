@@ -66,3 +66,23 @@ export const userSessions = pgTable(
   },
   (t) => [index('user_sessions_user_idx').on(t.userId), index('user_sessions_expires_idx').on(t.expiresAt)],
 );
+
+// ------------------------------------------------------------
+// Enlaces para cambiar la contraseña: se envían por correo; en la BD solo el SHA-256.
+// ------------------------------------------------------------
+
+export const passwordResetTokens = pgTable(
+  'password_reset_tokens',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: fk()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: varchar({ length: 64 }).notNull().unique(),
+    createdAt: tsz().notNull().defaultNow(),
+    expiresAt: tsz().notNull(),
+    /** Usado o anulado (cambió la contraseña o el correo). */
+    usedAt: tsz(),
+  },
+  (t) => [index('password_reset_tokens_user_idx').on(t.userId, t.createdAt)],
+);

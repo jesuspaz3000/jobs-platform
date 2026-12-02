@@ -15,6 +15,10 @@ export const AUTH_LIMITS = {
   /** Por IP. El bloqueo por cuenta (5 intentos) está en el servicio de login. */
   login: { ttl: MINUTE, limit: 10 },
   register: { ttl: HOUR, limit: 5 },
+  /** Por IP. El máximo de correos por cuenta está en PasswordResetService. */
+  forgotPassword: { ttl: 15 * MINUTE, limit: 5 },
+  resetPassword: { ttl: MINUTE, limit: 10 },
+  changeEmail: { ttl: 15 * MINUTE, limit: 10 },
 } as const;
 
 /** Subida de imágenes por IP (fotos de perfil, trabajos y avisos). */

@@ -19,6 +19,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
 import { useAuthStore } from '@/features/auth';
+import RecoveryEmail from './RecoveryEmail';
 
 const SHORTCUTS = [
   {
@@ -75,6 +76,8 @@ export default function AccountOverview() {
           fotos de obras que hiciste. No necesitas CV.
         </Alert>
       )}
+
+      <RecoveryEmail user={user} />
 
       <Grid container spacing={2} sx={{ mt: 3 }}>
         {SHORTCUTS.map((s) => {

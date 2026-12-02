@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
 import { DB, type Database, type Tx } from '../../shared/database/database.module.js';
 import { media } from '../media/media.schema.js';
-import { users } from './identity.schema.js';
+import { passwordResetTokens, users } from './identity.schema.js';
 
 type Executor = Database | Tx;
 
@@ -61,5 +61,70 @@ export class IdentityRepository {
       .update(users)
       .set({ failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() })
       .where(eq(users.id, userId));
+  }
+
+  /** Bloquea la fila del usuario hasta el fin de la transacción. */
+  async lockUserRow(userId: number, tx: Tx) {
+    const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update').limit(1);
+    return user;
+  }
+
+  async setEmail(userId: number, email: string, tx: Executor = this.db): Promise<void> {
+    await tx.update(users).set({ email, emailVerifiedAt: null }).where(eq(users.id, userId));
+  }
+
+  async setPassword(userId: number, passwordHash: string, tx: Executor = this.db): Promise<void> {
+    await tx
+      .update(users)
+      .set({ passwordHash, failedLoginAttempts: 0, lockedUntil: null })
+      .where(eq(users.id, userId));
+  }
+
+  // ---------- Enlaces para cambiar la contraseña ----------
+
+  async countResetTokensSince(userId: number, since: Date, tx: Executor = this.db): Promise<number> {
+    const [row] = await tx
+      .select({ total: count() })
+      .from(passwordResetTokens)
+      .where(and(eq(passwordResetTokens.userId, userId), gt(passwordResetTokens.createdAt, since)));
+    return row?.total ?? 0;
+  }
+
+  async insertResetToken(values: typeof passwordResetTokens.$inferInsert, tx: Executor = this.db): Promise<void> {
+    await tx.insert(passwordResetTokens).values(values);
+  }
+
+  private validResetToken(tokenHash: string) {
+    return and(
+      eq(passwordResetTokens.tokenHash, tokenHash),
+      isNull(passwordResetTokens.usedAt),
+      gt(passwordResetTokens.expiresAt, new Date()),
+    );
+  }
+
+  async isResetTokenValid(tokenHash: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: passwordResetTokens.id })
+      .from(passwordResetTokens)
+      .where(this.validResetToken(tokenHash))
+      .limit(1);
+    return !!row;
+  }
+
+  /** Marca el enlace como usado y devuelve su usuario; undefined si ya no vale. */
+  async consumeResetToken(tokenHash: string, tx: Executor = this.db): Promise<number | undefined> {
+    const [row] = await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: new Date() })
+      .where(this.validResetToken(tokenHash))
+      .returning({ userId: passwordResetTokens.userId });
+    return row?.userId;
+  }
+
+  async invalidateResetTokens(userId: number, tx: Executor = this.db): Promise<void> {
+    await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: new Date() })
+      .where(and(eq(passwordResetTokens.userId, userId), isNull(passwordResetTokens.usedAt)));
   }
 }

@@ -38,6 +38,7 @@ npm run dev:web           # Web en http://localhost:3000
 - `/jobs`: listado de avisos (`?type=&trade=&district=&province=&page=`); sin provincia usa la zona elegida
 - `/jobs/{id}`: detalle con WhatsApp; `/jobs/{id}/edit`: editar (solo el autor)
 - `/login` y `/register`: ingreso y registro
+- `/forgot-password` y `/reset-password`: recuperar la contraseña
 - `/jobs/new` y `/account`: requieren sesión
 - `/account/jobs`: mis avisos (pausar, cubierto, renovar, editar, borrar)
 - `/admin/jobs`: moderación de avisos (dar de baja o restaurar)
@@ -51,6 +52,9 @@ npm run dev:web           # Web en http://localhost:3000
 - Registro abierto en `/register`. El **celular es obligatorio** (con él se ingresa y lo contactan
   por WhatsApp); el correo es opcional. Se ingresa con celular o correo.
 - Sesión con cookie httpOnly (`chambapro_sid`); en la BD solo se guarda el SHA-256 del token.
+- ¿Olvidó su contraseña? `/forgot-password` envía un enlace al correo de la cuenta (30 minutos, un solo uso) y
+  `/reset-password` la cambia y cierra todas las sesiones. El correo se agrega en `/account`.
+  Sin `SMTP_HOST`, el correo se muestra en la consola de la API; en producción es obligatorio.
 - Crear el primer administrador (pide la contraseña por consola, oculta):
 
   ```bash

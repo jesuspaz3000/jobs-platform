@@ -8,6 +8,8 @@ export const routes = {
   editPost: (id: number) => `/jobs/${id}/edit`,
   login: '/login',
   register: '/register',
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
   account: '/account',
   profile: '/account/profile',
   myPosts: '/account/jobs',

@@ -14,6 +14,8 @@ describe('safeNext', () => {
 
   it('no vuelve a las páginas de ingreso/register (evita bucles)', () => {
     expect(safeNext('/login')).toBeNull();
+    expect(safeNext('/forgot-password')).toBeNull();
+    expect(safeNext('/reset-password')).toBeNull();
     expect(safeNext('/register?next=/admin')).toBeNull();
   });
 });
