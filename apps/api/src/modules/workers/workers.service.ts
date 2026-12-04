@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type AdminTradeStatsQuery,
+  type AdminTradeStatsResponse,
+  type AdminTradeStatsRow,
+  tradeBalance,
+  tradeGap,
+  TRADE_STATS_DAYS,
+  TRADES,
   paginated,
   relevantSkills,
   type TradeSlug,
@@ -13,9 +20,56 @@ import { toMediaResponse } from '../media/index.js';
 import { WorkersRepository } from './workers.repository.js';
 
 // Directorio de trabajadores: cada persona con su aviso "Disponible" o, si no tiene, con su perfil, sin datos de la cuenta.
+/** Minúsculas y sin tildes, para buscar. */
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 @Injectable()
 export class WorkersService {
   constructor(private readonly repo: WorkersRepository) {}
+
+  async tradeStats(query: AdminTradeStatsQuery): Promise<AdminTradeStatsResponse> {
+    const since = new Date(Date.now() - TRADE_STATS_DAYS * 24 * 60 * 60 * 1000);
+    const [available, hiring, profiles, contacts] = await Promise.all([
+      this.repo.availableByTrade(TRADES.map((t) => t.slug)),
+      this.repo.hiringByTrade(),
+      this.repo.profilesByTrade(),
+      this.repo.contactsByTrade(since),
+    ]);
+    const all = TRADES.map((t): AdminTradeStatsRow => {
+      const demand = hiring.find((h) => h.slug === t.slug);
+      return {
+        slug: t.slug,
+        name: t.name,
+        group: t.group,
+        openPosts: demand?.openPosts ?? 0,
+        peopleNeeded: demand?.peopleNeeded ?? 0,
+        available: available.get(t.slug) ?? 0,
+        profiles: profiles.find((p) => p.slug === t.slug)?.total ?? 0,
+        contacts: contacts.filter((c) => c.slug === t.slug).reduce((sum, c) => sum + c.total, 0),
+      };
+    });
+
+    const shortage = all
+      .filter((r) => tradeBalance(r) === 'SHORTAGE')
+      .map((r) => ({ slug: r.slug, name: r.name, gap: tradeGap(r) }))
+      .sort((a, b) => b.gap - a.gap);
+    const q = query.q && plain(query.q);
+    const value = (r: AdminTradeStatsRow) => (query.sort === 'gap' ? tradeGap(r) : query.sort === 'name' ? 0 : r[query.sort]);
+    const rows = all
+      .filter((r) => (!q || plain(r.name).includes(q)) && (!query.group || r.group === query.group))
+      .filter((r) => !query.balance || tradeBalance(r) === query.balance)
+      // Empates (y "Nombre"): el más pedido primero y luego por nombre.
+      .sort(
+        (a, b) =>
+          value(b) - value(a) || (query.sort === 'name' ? 0 : b.peopleNeeded - a.peopleNeeded) || a.name.localeCompare(b.name, 'es'),
+      );
+    const start = (query.page - 1) * query.pageSize;
+    return { ...paginated(rows.slice(start, start + query.pageSize), rows.length, query), shortage };
+  }
 
   async list(query: WorkerListQuery): Promise<WorkerListResponse> {
     const { page, pageSize, ...filters } = query;

@@ -22,7 +22,7 @@ export type ContactResponse = {
 // ---------- Paginación (query params: ?page=1&pageSize=20&q=texto) ----------
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
-export const DEFAULT_PAGE_SIZE = 20;
+export const DEFAULT_PAGE_SIZE = 10;
 export const MAX_PAGE_SIZE = 100;
 
 export const paginationQuerySchema = z.object({

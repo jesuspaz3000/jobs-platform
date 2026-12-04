@@ -46,6 +46,8 @@ npm run dev:web           # Web en http://localhost:3000
 - `/admin/users`: buscar usuarios, suspender o reactivar, cambiar roles, registrar a quien no puede hacerlo solo
   (crea su contraseña con un enlace) y generar un enlace de contraseña (para quien no tiene correo)
 - `/admin/jobs`: moderación de avisos (dar de baja o restaurar)
+- `/admin/trades`: oferta y demanda por oficio (avisos "Se necesita", disponibles, perfiles y contactos de 30 días).
+  Los oficios se agregan con una migración y en `TRADES` de contracts (ícono, tareas y pago sugeridos)
 - `/account/profile`: perfil de trabajo guiado ("CV sin papeles") con fotos de sus trabajos
 - `/profile/{id}`: perfil público para compartir; el dueño lo edita ahí mismo, parte por parte
 - URLs, anclas y parámetros en inglés; los textos de la interfaz, en español

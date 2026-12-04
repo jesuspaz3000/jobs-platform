@@ -37,7 +37,7 @@ const NAV = [
   { label: 'Resumen', href: routes.admin.home, icon: <DashboardIcon /> },
   { label: 'Avisos', href: routes.admin.posts, icon: <CampaignIcon /> },
   { label: 'Usuarios', href: routes.admin.users, icon: <GroupIcon /> },
-  { label: 'Oficios', href: routes.admin.trades, icon: <ConstructionIcon />, adminOnly: true },
+  { label: 'Oficios', href: routes.admin.trades, icon: <ConstructionIcon /> },
 ];
 
 // Estructura del panel administrativo: menú lateral fijo en escritorio, deslizable en móvil.
@@ -59,7 +59,7 @@ export default function AdminShell({ children, user }: { children: React.ReactNo
         </Typography>
       </Box>
       <List sx={{ px: 1.5 }} onClick={() => setMobileOpen(false)}>
-        {NAV.filter((item) => !item.adminOnly || user.role === 'ADMIN').map((item) => {
+        {NAV.map((item) => {
           const active = isActive(item.href);
           return (
             <ListItemButton

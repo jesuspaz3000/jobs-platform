@@ -10,10 +10,12 @@ type Props = {
   label: string;
   /** valor -> texto */
   options: Record<string, string>;
+  /** Texto de la opción vacía (sin filtro). */
+  emptyLabel?: string;
 };
 
 /** Filtro de una tabla en la URL (?status=ACTIVE); al cambiarlo vuelve a la página 1. */
-export default function TableFilterSelect({ param, label, options }: Props) {
+export default function TableFilterSelect({ param, label, options, emptyLabel = 'Todos' }: Props) {
   const { setParams, current } = useTableParams();
   const value = current(param);
 
@@ -29,7 +31,7 @@ export default function TableFilterSelect({ param, label, options }: Props) {
       sx={{ width: { xs: '100%', sm: 170 }, flexShrink: 0 }}
       slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
     >
-      <MenuItem value="">Todos</MenuItem>
+      <MenuItem value="">{emptyLabel}</MenuItem>
       {Object.entries(options).map(([key, text]) => (
         <MenuItem key={key} value={key}>
           {text}

@@ -2,7 +2,7 @@ import { StandardSchemaValidationPipe, type INestApplication } from '@nestjs/com
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { LAUNCH_REGION, TRADES } from '@jobs/contracts';
@@ -126,13 +126,22 @@ describe('API (e2e)', () => {
       }).expect(201);
 
       const server = app.getHttpServer();
-      const byPhone = await request(server).post('/auth/login').set('X-Forwarded-For', nextIp())
-        .send({ identifier: `+51 ${phone}`, password: 'clave-segura' }).expect(200);
+      const byPhone = await request(server)
+        .post('/auth/login')
+        .set('X-Forwarded-For', nextIp())
+        .send({ identifier: `+51 ${phone}`, password: 'clave-segura' })
+        .expect(200);
       expect(byPhone.body.user.email).toBe(email);
-      await request(server).post('/auth/login').set('X-Forwarded-For', nextIp())
-        .send({ identifier: email, password: 'clave-segura' }).expect(200);
-      await request(server).post('/auth/login').set('X-Forwarded-For', nextIp())
-        .send({ identifier: phone, password: 'otra-clave' }).expect(401);
+      await request(server)
+        .post('/auth/login')
+        .set('X-Forwarded-For', nextIp())
+        .send({ identifier: email, password: 'clave-segura' })
+        .expect(200);
+      await request(server)
+        .post('/auth/login')
+        .set('X-Forwarded-For', nextIp())
+        .send({ identifier: phone, password: 'otra-clave' })
+        .expect(401);
     });
 
     it('recupera la contraseña por correo: un solo uso, cierra sesiones y máximo 3 correos por hora', async () => {
@@ -237,7 +246,12 @@ describe('API (e2e)', () => {
 
       await agent
         .put('/me/profile/trades')
-        .send({ trades: [{ slug: 'albanil', yearsExperience: 11 }, { slug: 'fierrero', yearsExperience: null }] })
+        .send({
+          trades: [
+            { slug: 'albanil', yearsExperience: 11 },
+            { slug: 'fierrero', yearsExperience: null },
+          ],
+        })
         .expect(200);
       const district = LAUNCH_REGION.districts[0].code;
       const updated = await agent
@@ -295,16 +309,25 @@ describe('API (e2e)', () => {
 
       const photo = await upload(owner, png(3)).expect(201);
       await other.patch('/me/profile').send({ avatarId: photo.body.id }).expect(400);
-      await other.post('/me/portfolio').send({ title: 'Robado', imageIds: [photo.body.id] }).expect(400);
+      await other
+        .post('/me/portfolio')
+        .send({ title: 'Robado', imageIds: [photo.body.id] })
+        .expect(400);
       // Tampoco puede tocar trabajos ajenos.
-      const created = await owner.post('/me/portfolio').send({ title: 'Mi obra', imageIds: [photo.body.id] }).expect(201);
+      const created = await owner
+        .post('/me/portfolio')
+        .send({ title: 'Mi obra', imageIds: [photo.body.id] })
+        .expect(201);
       await other.delete(`/me/portfolio/${created.body.portfolio[0].id}`).expect(404);
     });
 
     it('perfil público: sin sesión, sin datos de la cuenta y WhatsApp solo si lo permite', async () => {
       const agent = await newUser();
       const { body: me } = await agent.get('/auth/me').expect(200);
-      await agent.put('/me/profile/trades').send({ trades: [{ slug: 'gasfitero', yearsExperience: 3 }] }).expect(200);
+      await agent
+        .put('/me/profile/trades')
+        .send({ trades: [{ slug: 'gasfitero', yearsExperience: 3 }] })
+        .expect(200);
 
       const server = app.getHttpServer();
       const pub = await request(server).get(`/profiles/${me.user.id}`).expect(200);
@@ -329,7 +352,10 @@ describe('API (e2e)', () => {
 
     it('valida oficios y distritos', async () => {
       const agent = await newUser();
-      await agent.put('/me/profile/trades').send({ trades: [{ slug: 'astronauta', yearsExperience: 1 }] }).expect(400);
+      await agent
+        .put('/me/profile/trades')
+        .send({ trades: [{ slug: 'astronauta', yearsExperience: 1 }] })
+        .expect(400);
       const res = await agent.patch('/me/profile').send({ districtUbigeo: '150101' }).expect(400); // Lima: no habilitada
       expect(res.body.message).toMatch(/^districtUbigeo: /);
     });
@@ -362,7 +388,10 @@ describe('API (e2e)', () => {
       const server = app.getHttpServer();
       const photo = await upload(agent, png(10)).expect(201);
 
-      const created = await agent.post('/me/posts').send(hiring({ imageIds: [photo.body.id] })).expect(201);
+      const created = await agent
+        .post('/me/posts')
+        .send(hiring({ imageIds: [photo.body.id] }))
+        .expect(201);
       const post = created.body;
       expect(post).toMatchObject({
         type: 'HIRING',
@@ -429,26 +458,60 @@ describe('API (e2e)', () => {
 
       await agent
         .put('/me/profile/trades')
-        .send({ trades: [{ slug: 'gasfitero', yearsExperience: 6 }, { slug: 'arquitecto', yearsExperience: 1 }] })
+        .send({
+          trades: [
+            { slug: 'gasfitero', yearsExperience: 6 },
+            { slug: 'arquitecto', yearsExperience: 1 },
+          ],
+        })
         .expect(200);
-      await agent.patch('/me/profile').send({ districtUbigeo: district, skills: ['Detección de fugas'], hasOwnTools: true }).expect(200);
+      await agent
+        .patch('/me/profile')
+        .send({ districtUbigeo: district, skills: ['Detección de fugas'], hasOwnTools: true })
+        .expect(200);
       const worker = await find(`district=${district}`);
       expect(worker).toMatchObject({ firstName: 'Pedro', hasOwnTools: true, ad: null, worksCount: 0, skillsCount: 1 });
       expect(worker.trades[0]).toEqual({ slug: 'gasfitero', name: 'Gasfitero', yearsExperience: 6 });
       expect(JSON.stringify(worker)).not.toContain('+51');
 
-      for (const yes of ['trade=gasfitero', 'group=PROFESIONAL', 'trade=gasfitero&years=6', 'tools=1', 'q=deteccion', 'q=GASFITERO', `province=${LAUNCH_REGION.province.code}`, 'sort=experience', 'sort=complete', 'years=abc&group=X']) {
+      for (const yes of [
+        'trade=gasfitero',
+        'group=PROFESIONAL',
+        'trade=gasfitero&years=6',
+        'tools=1',
+        'q=deteccion',
+        'q=GASFITERO',
+        `province=${LAUNCH_REGION.province.code}`,
+        'sort=experience',
+        'sort=complete',
+        'years=abc&group=X',
+      ]) {
         expect(await find(yes), yes).toBeDefined();
       }
       // Los años cuentan en el oficio elegido.
-      for (const no of ['trade=pintor', 'group=OBRA', 'trade=arquitecto&years=3', 'photos=1', 'ad=1', 'q=zzzz', `district=${LAUNCH_REGION.districts[1].code}`]) {
+      for (const no of [
+        'trade=pintor',
+        'group=OBRA',
+        'trade=arquitecto&years=3',
+        'photos=1',
+        'ad=1',
+        'q=zzzz',
+        `district=${LAUNCH_REGION.districts[1].code}`,
+      ]) {
         expect(await find(no), no).toBeUndefined();
       }
 
       // Su aviso "Disponible" se une a la misma tarjeta, también por oficio y distrito del aviso.
       const ad = await agent
         .post('/me/posts')
-        .send(hiring({ type: 'AVAILABLE', title: 'Pintor disponible', tradeSlugs: ['pintor'], districtUbigeo: LAUNCH_REGION.districts[1].code }))
+        .send(
+          hiring({
+            type: 'AVAILABLE',
+            title: 'Pintor disponible',
+            tradeSlugs: ['pintor'],
+            districtUbigeo: LAUNCH_REGION.districts[1].code,
+          }),
+        )
         .expect(201);
       expect(await find('trade=pintor&ad=1')).toMatchObject({
         headline: 'Pintor disponible',
@@ -469,34 +532,80 @@ describe('API (e2e)', () => {
       expect(await find('')).toBeDefined();
       await agent.patch(`/me/posts/${ad.body.id}/status`).send({ status: 'CLOSED' }).expect(200);
       expect(await find('')).toBeUndefined();
+
+      // Oferta y demanda: solo el equipo; los disponibles salen con la misma regla del directorio.
+      await agent.get('/admin/trades').expect(404);
+      await request(server).get('/admin/trades').expect(401);
+      const staff = await newUser();
+      const { id: staffId } = (await staff.get('/me/profile').expect(200)).body;
+      await app.get<Database>(DB).update(users).set({ role: 'MODERATOR' }).where(eq(users.id, staffId));
+      const page = (await staff.get('/admin/trades?pageSize=100').expect(200)).body;
+      expect(page).toMatchObject({ total: TRADES.length, page: 1, shortage: expect.any(Array) });
+      const stats = page.items as { slug: string; available: number }[];
+      const search = (await staff.get('/admin/trades?q=GASFITERIA&group=X&sort=nada').expect(200)).body;
+      expect(search.items).toEqual([]);
+      expect((await staff.get('/admin/trades?q=topógrafo').expect(200)).body.items.map((r: { slug: string }) => r.slug)).toEqual([
+        'topografo',
+      ]);
+      const second = (await staff.get('/admin/trades?group=OBRA&pageSize=2&page=2&sort=name').expect(200)).body;
+      expect(second).toMatchObject({ total: 5, totalPages: 3 });
+      expect(second.items.map((r: { slug: string }) => r.slug)).toEqual(['maestro-de-obra', 'oficial']);
+      for (const slug of ['pintor', 'albanil']) {
+        const total = (await request(server).get(`/workers?trade=${slug}&pageSize=1`).expect(200)).body.total;
+        expect(stats.find((s) => s.slug === slug)?.available).toBe(total);
+      }
     });
 
     it('modalidad de pago: contrato con estimado o a cotizar; jornal y sueldo con monto', async () => {
       const agent = await newUser();
-      const quote = await agent.post('/me/posts').send(hiring({ payPeriod: 'CONTRACT', payAmount: null })).expect(201);
+      const quote = await agent
+        .post('/me/posts')
+        .send(hiring({ payPeriod: 'CONTRACT', payAmount: null }))
+        .expect(201);
       expect(quote.body).toMatchObject({ payPeriod: 'CONTRACT', payAmount: null });
-      const estimate = await agent.post('/me/posts').send(hiring({ payPeriod: 'CONTRACT', payAmount: 15000 })).expect(201);
+      const estimate = await agent
+        .post('/me/posts')
+        .send(hiring({ payPeriod: 'CONTRACT', payAmount: 15000 }))
+        .expect(201);
       expect(estimate.body).toMatchObject({ payPeriod: 'CONTRACT', payAmount: 15000 });
-      await agent.post('/me/posts').send(hiring({ payPeriod: 'MONTH', payAmount: 2400 })).expect(201);
+      await agent
+        .post('/me/posts')
+        .send(hiring({ payPeriod: 'MONTH', payAmount: 2400 }))
+        .expect(201);
 
       for (const payPeriod of ['DAY', 'WEEK', 'MONTH']) {
-        const res = await agent.post('/me/posts').send(hiring({ payPeriod, payAmount: null })).expect(400);
+        const res = await agent
+          .post('/me/posts')
+          .send(hiring({ payPeriod, payAmount: null }))
+          .expect(400);
         expect(res.body.message).toEqual(expect.arrayContaining([expect.stringMatching(/^payAmount: /)]));
       }
-      await agent.post('/me/posts').send(hiring({ payPeriod: 'JOB' })).expect(400); // nombre viejo
+      await agent
+        .post('/me/posts')
+        .send(hiring({ payPeriod: 'JOB' }))
+        .expect(400); // nombre viejo
     });
 
     it('valida el aviso y no deja tocar avisos ajenos', async () => {
       const owner = await newUser();
       const other = await newUser();
 
-      const bad = await owner.post('/me/posts').send(hiring({ tradeSlugs: [], payAmount: null, title: 'x' })).expect(400);
+      const bad = await owner
+        .post('/me/posts')
+        .send(hiring({ tradeSlugs: [], payAmount: null, title: 'x' }))
+        .expect(400);
       const fields = (bad.body.message as string[]).map((m) => m.split(':')[0]);
       expect(fields).toEqual(expect.arrayContaining(['tradeSlugs', 'title']));
-      await owner.post('/me/posts').send(hiring({ districtUbigeo: '150101' })).expect(400); // Lima: no habilitada
+      await owner
+        .post('/me/posts')
+        .send(hiring({ districtUbigeo: '150101' }))
+        .expect(400); // Lima: no habilitada
 
       const otherPhoto = await upload(other, png(11)).expect(201);
-      await owner.post('/me/posts').send(hiring({ imageIds: [otherPhoto.body.id] })).expect(400);
+      await owner
+        .post('/me/posts')
+        .send(hiring({ imageIds: [otherPhoto.body.id] }))
+        .expect(400);
 
       const { body: post } = await owner.post('/me/posts').send(hiring()).expect(201);
       await other.put(`/me/posts/${post.id}`).send(hiring()).expect(404);
@@ -509,7 +618,11 @@ describe('API (e2e)', () => {
       const { body: me } = await agent.get('/auth/me').expect(200);
       const admin = await newUser();
       const { body: adminMe } = await admin.get('/auth/me').expect(200);
-      await app.get<Database>(DB).update(users).set({ role: 'ADMIN' }).where(inArray(users.id, [adminMe.user.id]));
+      await app
+        .get<Database>(DB)
+        .update(users)
+        .set({ role: 'ADMIN' })
+        .where(inArray(users.id, [adminMe.user.id]));
       const { id, phone } = me.user as { id: number; phone: string };
       const server = app.getHttpServer();
       const post = (path: string, body: object) => request(server).post(path).set('X-Forwarded-For', nextIp()).send(body);
@@ -582,14 +695,28 @@ describe('API (e2e)', () => {
       await worker.post(`/posts/${post.id}/interest`).set(ip()).send({}).expect(403);
 
       // "Que me dejen sus datos".
-      const { body: quiet } = await author.post('/me/posts').send(hiring({ contactMode: 'INTEREST' })).expect(201);
-      await author.post('/me/posts').send(hiring({ contactMode: 'OTRO' })).expect(400);
-      await author.put('/auth/email').set(ip()).send({ email: `autor${authorMe.id}@ejemplo.pe`, currentPassword: 'clave-segura' }).expect(200);
+      const { body: quiet } = await author
+        .post('/me/posts')
+        .send(hiring({ contactMode: 'INTEREST' }))
+        .expect(201);
+      await author
+        .post('/me/posts')
+        .send(hiring({ contactMode: 'OTRO' }))
+        .expect(400);
+      await author
+        .put('/auth/email')
+        .set(ip())
+        .send({ email: `autor${authorMe.id}@ejemplo.pe`, currentPassword: 'clave-segura' })
+        .expect(200);
       const sent = () => mails.filter((m) => m.to === `autor${authorMe.id}@ejemplo.pe`);
       await worker.post(`/posts/${quiet.id}/contact`).set(ip()).expect(403);
       await request(server).post(`/posts/${quiet.id}/interest`).set(ip()).send({}).expect(401);
       await author.post(`/posts/${quiet.id}/interest`).set(ip()).send({}).expect(403);
-      await worker.post(`/posts/${quiet.id}/interest`).set(ip()).send({ message: 'x'.repeat(301) }).expect(400);
+      await worker
+        .post(`/posts/${quiet.id}/interest`)
+        .set(ip())
+        .send({ message: 'x'.repeat(301) })
+        .expect(400);
       await worker.post(`/posts/${quiet.id}/interest`).set(ip()).send({ message: 'Puedo desde el lunes' }).expect(204);
       await vi.waitFor(() => expect(sent()).toHaveLength(1));
       expect(JSON.stringify(sent())).not.toContain(workerMe.phone);
@@ -635,13 +762,23 @@ describe('API (e2e)', () => {
     it('roles: asignar, permisos del moderador y registro asistido', async () => {
       const server = app.getHttpServer();
       const db = app.get<Database>(DB);
-      const idOf = async (a: Awaited<ReturnType<typeof newUser>>) => (await a.get('/auth/me').expect(200)).body.user as { id: number; phone: string };
+      const idOf = async (a: Awaited<ReturnType<typeof newUser>>) =>
+        (await a.get('/auth/me').expect(200)).body.user as { id: number; phone: string };
       const [admin, mod, user] = [await newUser(), await newUser(), await newUser()];
       const [adminMe, modMe, userMe] = [await idOf(admin), await idOf(mod), await idOf(user)];
-      await db.update(users).set({ role: 'ADMIN' }).where(inArray(users.id, [adminMe.id]));
+      await db
+        .update(users)
+        .set({ role: 'ADMIN' })
+        .where(inArray(users.id, [adminMe.id]));
       const setRole = (as: typeof admin, id: number, role: string, currentPassword = 'clave-segura') =>
         as.patch(`/admin/users/${id}/role`).set('X-Forwarded-For', nextIp()).send({ role, currentPassword });
-      const roleOf = async (id: number) => (await db.select().from(users).where(inArray(users.id, [id])))[0].role;
+      const roleOf = async (id: number) =>
+        (
+          await db
+            .select()
+            .from(users)
+            .where(inArray(users.id, [id]))
+        )[0].role;
 
       await setRole(user, userMe.id, 'ADMIN').expect(404);
       const wrong = await setRole(admin, modMe.id, 'MODERATOR', 'otra-clave').expect(400);
@@ -650,7 +787,11 @@ describe('API (e2e)', () => {
       await setRole(admin, adminMe.id, 'USER').expect(403);
       await setRole(admin, modMe.id, 'MODERATOR').expect(204);
       await mod.get('/auth/me').expect(401); // se cierran sus sesiones
-      await mod.post('/auth/login').set('X-Forwarded-For', nextIp()).send({ identifier: modMe.phone, password: 'clave-segura' }).expect(200);
+      await mod
+        .post('/auth/login')
+        .set('X-Forwarded-For', nextIp())
+        .send({ identifier: modMe.phone, password: 'clave-segura' })
+        .expect(200);
 
       // El moderador: ve usuarios y avisos, suspende usuarios normales; nada más.
       const team = await mod.get('/admin/users').query({ role: 'MODERATOR', q: modMe.phone }).expect(200);
@@ -671,19 +812,29 @@ describe('API (e2e)', () => {
 
       // Dos administradores que se quitan el rol a la vez: siempre queda uno.
       await setRole(admin, modMe.id, 'ADMIN').expect(204);
-      await mod.post('/auth/login').set('X-Forwarded-For', nextIp()).send({ identifier: modMe.phone, password: 'clave-segura' }).expect(200);
+      await mod
+        .post('/auth/login')
+        .set('X-Forwarded-For', nextIp())
+        .send({ identifier: modMe.phone, password: 'clave-segura' })
+        .expect(200);
       await Promise.all([setRole(admin, modMe.id, 'USER'), setRole(mod, adminMe.id, 'USER')]);
       expect([await roleOf(adminMe.id), await roleOf(modMe.id)].sort()).toEqual(['ADMIN', 'USER']);
 
       // Registro asistido: sin contraseña conocida; el perfil se publica cuando ingresa.
       const boss = await newUser();
       const bossMe = await idOf(boss);
-      await db.update(users).set({ role: 'ADMIN' }).where(inArray(users.id, [bossMe.id]));
+      await db
+        .update(users)
+        .set({ role: 'ADMIN' })
+        .where(inArray(users.id, [bossMe.id]));
       ipCounter++;
       const phone = testPhone();
       createdPhones.push(`+51${phone}`);
       const body = { firstName: 'Ana', lastName: 'Quispe', phone, role: 'ADMIN' };
-      await boss.post('/admin/users').send({ ...body, phone: '123' }).expect(400);
+      await boss
+        .post('/admin/users')
+        .send({ ...body, phone: '123' })
+        .expect(400);
       const created = await boss.post('/admin/users').send(body).expect(201);
       expect(created.headers['cache-control']).toBe('no-store');
       expect(await roleOf(created.body.user.id)).toBe('USER');
@@ -691,8 +842,16 @@ describe('API (e2e)', () => {
       expect(JSON.stringify(dup.body)).toContain('phone: ');
       await request(server).get(`/profiles/${created.body.user.id}`).expect(404);
       const token = /#token=([\w-]+)$/.exec(created.body.link.url as string)![1];
-      await request(server).post('/auth/reset-password').set('X-Forwarded-For', nextIp()).send({ token, password: 'mi-clave-propia' }).expect(204);
-      await request(server).post('/auth/login').set('X-Forwarded-For', nextIp()).send({ identifier: phone, password: 'mi-clave-propia' }).expect(200);
+      await request(server)
+        .post('/auth/reset-password')
+        .set('X-Forwarded-For', nextIp())
+        .send({ token, password: 'mi-clave-propia' })
+        .expect(204);
+      await request(server)
+        .post('/auth/login')
+        .set('X-Forwarded-For', nextIp())
+        .send({ identifier: phone, password: 'mi-clave-propia' })
+        .expect(200);
       await request(server).get(`/profiles/${created.body.user.id}`).expect(200);
     });
 
@@ -700,9 +859,16 @@ describe('API (e2e)', () => {
       const author = await newUser();
       const admin = await newUser();
       const { body: adminMe } = await admin.get('/auth/me').expect(200);
-      await app.get<Database>(DB).update(users).set({ role: 'ADMIN' }).where(inArray(users.id, [adminMe.user.id]));
+      await app
+        .get<Database>(DB)
+        .update(users)
+        .set({ role: 'ADMIN' })
+        .where(inArray(users.id, [adminMe.user.id]));
 
-      const { body: post } = await author.post('/me/posts').send(hiring({ type: 'AVAILABLE', workersNeeded: 5 })).expect(201);
+      const { body: post } = await author
+        .post('/me/posts')
+        .send(hiring({ type: 'AVAILABLE', workersNeeded: 5 }))
+        .expect(201);
       expect(post.workersNeeded).toBeNull(); // solo aplica a "Se necesita"
 
       await author.get('/admin/posts').expect(404); // no revela que existe

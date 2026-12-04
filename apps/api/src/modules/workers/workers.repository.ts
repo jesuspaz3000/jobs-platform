@@ -3,6 +3,7 @@ import { likePattern, type PayPeriod, type TradeSlug, type WorkerListQuery } fro
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { DB, type Database } from '../../shared/database/database.module.js';
+import { contactReveals, postInterests } from '../contacts/contacts.schema.js';
 import { users } from '../identity/identity.schema.js';
 import { districts, provinces } from '../locations/locations.schema.js';
 import { media } from '../media/media.schema.js';
@@ -11,6 +12,8 @@ import { portfolioImages, portfolioItems } from '../profiles/profiles.schema.js'
 import { trades, userTrades } from '../trades/trades.schema.js';
 
 type Filters = Omit<WorkerListQuery, 'page' | 'pageSize'>;
+
+const ALL: Filters = { q: undefined, sort: 'complete' };
 
 const avatar = alias(media, 'avatar');
 const adDistrict = alias(districts, 'ad_district');
@@ -155,6 +158,69 @@ export class WorkersRepository {
       this.db.select({ total: count() }).from(users).leftJoin(districts, eq(districts.code, users.districtUbigeo)).where(where),
     ]);
     return { rows, total };
+  }
+
+  /** Personas del directorio que ofrecen cada oficio (la misma regla que el listado). */
+  async availableByTrade(slugs: readonly TradeSlug[]): Promise<Map<TradeSlug, number>> {
+    const totals = await Promise.all(
+      slugs.map(async (trade) => {
+        const [row] = await this.db
+          .select({ total: count() })
+          .from(users)
+          .leftJoin(districts, eq(districts.code, users.districtUbigeo))
+          .where(this.where({ ...ALL, trade }));
+        return [trade, row.total] as const;
+      }),
+    );
+    return new Map(totals);
+  }
+
+  /** Avisos "Se necesita" vigentes y personas que piden, por oficio. */
+  async hiringByTrade() {
+    return this.db
+      .select({
+        slug: trades.slug,
+        openPosts: count(),
+        peopleNeeded: sql<number>`coalesce(sum(coalesce(${posts.workersNeeded}, 1)), 0)::int`,
+      })
+      .from(postTrades)
+      .innerJoin(trades, eq(trades.id, postTrades.tradeId))
+      .innerJoin(posts, eq(posts.id, postTrades.postId))
+      .innerJoin(users, eq(users.id, posts.authorId))
+      .where(and(eq(posts.type, 'HIRING'), eq(posts.status, 'ACTIVE'), gt(posts.expiresAt, sql`now()`), eq(users.status, 'ACTIVE')))
+      .groupBy(trades.slug);
+  }
+
+  /** Personas con el oficio en su perfil (cuentas activas que ya ingresaron). */
+  async profilesByTrade() {
+    return this.db
+      .select({ slug: trades.slug, total: count() })
+      .from(userTrades)
+      .innerJoin(trades, eq(trades.id, userTrades.tradeId))
+      .innerJoin(users, eq(users.id, userTrades.userId))
+      .where(and(eq(users.status, 'ACTIVE'), isNotNull(users.lastLoginAt)))
+      .groupBy(trades.slug);
+  }
+
+  /** WhatsApp pedidos y "Me interesa" en avisos de cada oficio desde `since`. */
+  async contactsByTrade(since: Date) {
+    const [reveals, interests] = await Promise.all([
+      this.db
+        .select({ slug: trades.slug, total: count() })
+        .from(contactReveals)
+        .innerJoin(postTrades, eq(postTrades.postId, contactReveals.postId))
+        .innerJoin(trades, eq(trades.id, postTrades.tradeId))
+        .where(gt(contactReveals.lastAt, since))
+        .groupBy(trades.slug),
+      this.db
+        .select({ slug: trades.slug, total: count() })
+        .from(postInterests)
+        .innerJoin(postTrades, eq(postTrades.postId, postInterests.postId))
+        .innerJoin(trades, eq(trades.id, postTrades.tradeId))
+        .where(gt(postInterests.createdAt, since))
+        .groupBy(trades.slug),
+    ]);
+    return [...reveals, ...interests];
   }
 
   async tradesOf(userIds: number[]) {
