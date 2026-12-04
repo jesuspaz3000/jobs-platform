@@ -1,0 +1,283 @@
+// ChambaPro: modelo de la base de datos (PostgreSQL).
+// Fuente de verdad: apps/api/src/modules/**/*.schema.ts (Drizzle). Si cambia el esquema, actualizar este archivo.
+// Para verlo como diagrama: pegar en https://dbdiagram.io
+
+Project chambapro {
+  database_type: 'PostgreSQL'
+  Note: 'Bolsa de trabajo de construcción del Perú. Ubicaciones con UBIGEO del INEI.'
+}
+
+// ---------- Ubicaciones (UBIGEO INEI) ----------
+
+Table departments {
+  code varchar(2) [pk, note: 'UBIGEO de departamento']
+  name varchar(100) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table provinces {
+  code varchar(4) [pk]
+  department_code varchar(2) [not null, ref: > departments.code]
+  name varchar(100) [not null]
+  is_active boolean [not null, default: false, note: 'Provincia habilitada en la plataforma']
+  latitude "double precision"
+  longitude "double precision"
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    department_code [name: 'provinces_department_idx']
+  }
+}
+
+Table districts {
+  code varchar(6) [pk, note: 'UBIGEO de distrito']
+  province_code varchar(4) [not null, ref: > provinces.code]
+  name varchar(100) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    province_code [name: 'districts_province_idx']
+  }
+}
+
+// ---------- Cuentas ----------
+
+Table users {
+  id bigint [pk, increment]
+  email varchar(255) [unique, note: 'Opcional']
+  password_hash varchar(255) [not null, note: 'argon2id']
+  first_name varchar(100) [not null]
+  last_name varchar(100) [not null]
+  phone varchar(20) [not null, unique, note: 'E.164 (+519XXXXXXXX): ingreso y WhatsApp']
+  show_whatsapp boolean [not null, default: true]
+  district_ubigeo varchar(6) [ref: > districts.code]
+  headline varchar(120)
+  bio text
+  avatar_media_id bigint [ref: - media.id, note: 'ON DELETE SET NULL']
+  skills "text[]" [not null, default: `'{}'`]
+  is_available boolean [not null, default: true, note: 'Busca trabajo: aparece en /workers']
+  has_own_tools boolean [not null, default: false]
+  role varchar(20) [not null, default: 'USER', note: 'USER | MODERATOR | ADMIN']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | SUSPENDED']
+  email_verified_at timestamptz
+  failed_login_attempts integer [not null, default: 0]
+  locked_until timestamptz
+  last_login_at timestamptz [note: 'NULL = registro asistido que aún no ingresa (perfil oculto)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table user_sessions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id bigint [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  token_hash varchar(64) [not null, unique, note: 'SHA-256 del token de la cookie']
+  ip_address varchar(45)
+  user_agent varchar(500)
+  created_at timestamptz [not null, default: `now()`]
+  last_seen_at timestamptz [not null, default: `now()`]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+
+  indexes {
+    user_id [name: 'user_sessions_user_idx']
+    expires_at [name: 'user_sessions_expires_idx']
+  }
+}
+
+Table password_reset_tokens {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id bigint [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  token_hash varchar(64) [not null, unique]
+  created_at timestamptz [not null, default: `now()`]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+
+  indexes {
+    (user_id, created_at) [name: 'password_reset_tokens_user_idx']
+  }
+}
+
+// ---------- Fotos ----------
+
+Table media {
+  id bigint [pk, increment]
+  public_id uuid [not null, unique, default: `gen_random_uuid()`, note: 'Va en las URLs (/media/{uuid})']
+  owner_id bigint [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  storage_key varchar(500) [not null]
+  mime_type varchar(50) [not null]
+  size_bytes integer [not null]
+  width integer
+  height integer
+  checksum_sha256 varchar(64) [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    owner_id [name: 'media_owner_idx']
+    (owner_id, checksum_sha256) [unique, name: 'media_owner_checksum_unique']
+  }
+}
+
+// ---------- Oficios y perfil de trabajo ----------
+
+Table trades {
+  id bigint [pk, increment]
+  slug varchar(60) [not null, unique]
+  name varchar(100) [not null]
+  group varchar(20) [not null, note: 'OBRA | ESPECIALIDAD | PROFESIONAL']
+  sort_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table user_trades {
+  user_id bigint [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  trade_id bigint [not null, ref: > trades.id, note: 'ON DELETE CASCADE']
+  years_experience integer
+
+  indexes {
+    (user_id, trade_id) [pk]
+    trade_id [name: 'user_trades_trade_idx']
+  }
+}
+
+Table portfolio_items {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  title varchar(120) [not null]
+  description text
+  trade_id bigint [ref: > trades.id, note: 'ON DELETE SET NULL']
+  district_ubigeo varchar(6) [ref: > districts.code]
+  year integer
+  position integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, position) [name: 'portfolio_items_user_idx']
+  }
+}
+
+Table portfolio_images {
+  portfolio_item_id bigint [not null, ref: > portfolio_items.id, note: 'ON DELETE CASCADE']
+  media_id bigint [not null, ref: > media.id, note: 'ON DELETE CASCADE']
+  position integer [not null, default: 0]
+
+  indexes {
+    (portfolio_item_id, media_id) [pk]
+    media_id [name: 'portfolio_images_media_idx']
+  }
+}
+
+// ---------- Avisos ----------
+
+Table posts {
+  id bigint [pk, increment]
+  author_id bigint [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  type varchar(20) [not null, note: 'HIRING (Se necesita) | AVAILABLE (Disponible)']
+  title varchar(120) [not null]
+  description text [not null]
+  district_ubigeo varchar(6) [not null, ref: > districts.code]
+  location_reference varchar(200)
+  workers_needed integer [note: 'Solo HIRING']
+  pay_amount "numeric(10,2)" [note: 'Soles. NULL = a tratar / a cotizar']
+  pay_period varchar(20) [not null, default: 'NEGOTIABLE', note: 'DAY | CONTRACT | WEEK | MONTH | NEGOTIABLE']
+  start_date date
+  duration varchar(20) [note: 'DAYS | WEEKS | MONTHS | PERMANENT']
+  contact_mode varchar(20) [not null, default: 'WHATSAPP', note: 'WHATSAPP | INTEREST']
+  contact_phone varchar(20) [note: 'Reservado']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | PAUSED | CLOSED | HIDDEN']
+  views_count integer [not null, default: 0]
+  expires_at timestamptz [note: 'Vence a los 30 días; se renueva']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (status, type, created_at) [name: 'posts_listing_idx']
+    (district_ubigeo, status) [name: 'posts_district_idx']
+    author_id [name: 'posts_author_idx']
+  }
+}
+
+Table post_trades {
+  post_id bigint [not null, ref: > posts.id, note: 'ON DELETE CASCADE']
+  trade_id bigint [not null, ref: > trades.id, note: 'ON DELETE RESTRICT']
+
+  indexes {
+    (post_id, trade_id) [pk]
+    trade_id [name: 'post_trades_trade_idx']
+  }
+}
+
+Table post_images {
+  post_id bigint [not null, ref: > posts.id, note: 'ON DELETE CASCADE']
+  media_id bigint [not null, ref: > media.id, note: 'ON DELETE CASCADE']
+  position integer [not null, default: 0]
+
+  indexes {
+    (post_id, media_id) [pk]
+    media_id [name: 'post_images_media_idx']
+  }
+}
+
+// ---------- Contacto ----------
+
+Table contact_reveals {
+  id bigint [pk, increment]
+  viewer_id bigint [not null, ref: > users.id, note: 'Quien pidió el WhatsApp']
+  target_user_id bigint [not null, ref: > users.id, note: 'De quién']
+  post_id bigint [ref: > posts.id, note: 'NULL = desde su perfil']
+  created_at timestamptz [not null, default: `now()`]
+  last_at timestamptz [not null, default: `now()`, note: 'Límite: 30 personas por día']
+
+  indexes {
+    (viewer_id, target_user_id, post_id) [unique, name: 'contact_reveals_once', note: 'NULLS NOT DISTINCT']
+    (viewer_id, last_at) [name: 'contact_reveals_viewer_idx']
+    post_id [name: 'contact_reveals_post_idx']
+  }
+}
+
+Table post_interests {
+  id bigint [pk, increment]
+  post_id bigint [not null, ref: > posts.id, note: 'ON DELETE CASCADE']
+  user_id bigint [not null, ref: > users.id, note: 'Comparte su celular con el autor']
+  message varchar(300)
+  created_at timestamptz [not null, default: `now()`]
+  seen_at timestamptz [note: 'Cuándo lo vio el autor']
+  withdrawn_at timestamptz
+
+  indexes {
+    (post_id, user_id) [unique, name: 'post_interests_once']
+    (user_id, created_at) [name: 'post_interests_user_idx']
+  }
+}
+
+TableGroup ubicaciones {
+  departments
+  provinces
+  districts
+}
+
+TableGroup cuentas {
+  users
+  user_sessions
+  password_reset_tokens
+}
+
+TableGroup perfil {
+  trades
+  user_trades
+  portfolio_items
+  portfolio_images
+  media
+}
+
+TableGroup avisos {
+  posts
+  post_trades
+  post_images
+  contact_reveals
+  post_interests
+}
