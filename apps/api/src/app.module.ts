@@ -7,6 +7,7 @@ import { MediaModule } from './modules/media/index.js';
 import { PostsModule } from './modules/posts/index.js';
 import { ProfilesModule } from './modules/profiles/index.js';
 import { TradesModule } from './modules/trades/index.js';
+import { WorkersModule } from './modules/workers/index.js';
 import { HealthModule } from './shared/health/health.module.js';
 import { RateLimitModule } from './shared/http/rate-limit.js';
 
@@ -27,6 +28,7 @@ import { RateLimitModule } from './shared/http/rate-limit.js';
     MediaModule,
     ProfilesModule,
     PostsModule,
+    WorkersModule,
   ],
 })
 export class AppModule {}

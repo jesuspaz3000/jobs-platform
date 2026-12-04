@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import {
+  type ContactResponse,
   MAX_PORTFOLIO_ITEMS,
   type MyProfileResponse,
   type PortfolioItemInput,
@@ -8,6 +9,7 @@ import {
   type UpdateProfileInput,
 } from '@jobs/contracts';
 import type { Tx } from '../../shared/database/database.module.js';
+import { ContactsService } from '../contacts/index.js';
 import { MediaService, toMediaResponse } from '../media/index.js';
 import { ProfilesRepository, type PortfolioValues } from './profiles.repository.js';
 
@@ -20,6 +22,7 @@ export class ProfilesService {
   constructor(
     private readonly repo: ProfilesRepository,
     private readonly media: MediaService,
+    private readonly contacts: ContactsService,
   ) {}
 
   async getMine(userId: number): Promise<MyProfileResponse> {
@@ -45,11 +48,12 @@ export class ProfilesService {
     };
   }
 
-  /** Perfil público. 404 si no existe o la cuenta está suspendida. */
+  /** Perfil público. 404 si no existe, está suspendida o su dueño aún no ingresa (registro asistido). */
   async getPublic(userId: number): Promise<PublicProfileResponse> {
     const data = await this.load(userId);
-    if (!data || data.profile.status !== 'ACTIVE') throw new NotFoundException('Perfil no encontrado');
+    if (!data || data.profile.status !== 'ACTIVE' || !data.profile.lastLoginAt) throw new NotFoundException('Perfil no encontrado');
     const { profile, avatar, trades, portfolio } = data;
+    const ad = await this.repo.findAd(userId);
     return {
       id: userId,
       firstName: profile.firstName,
@@ -61,12 +65,22 @@ export class ProfilesService {
       provinceName: profile.provinceName,
       isAvailable: profile.isAvailable,
       hasOwnTools: profile.hasOwnTools,
-      whatsappPhone: profile.showWhatsapp ? profile.phone : null,
+      hasWhatsapp: profile.showWhatsapp,
       skills: profile.skills,
       trades,
       portfolio,
+      ad,
       memberSince: profile.createdAt.toISOString(),
     };
+  }
+
+  /** WhatsApp del perfil (con sesión). El número no viaja con el perfil público. */
+  async contact(userId: number, viewerId: number): Promise<ContactResponse> {
+    const profile = await this.repo.findProfile(userId);
+    if (!profile || profile.status !== 'ACTIVE' || !profile.lastLoginAt) throw new NotFoundException('Perfil no encontrado');
+    if (!profile.showWhatsapp) throw new ForbiddenException('Esta persona no muestra su WhatsApp.');
+    await this.contacts.reveal(viewerId, userId, null);
+    return { whatsappPhone: profile.phone };
   }
 
   private async load(userId: number) {

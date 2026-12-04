@@ -23,7 +23,7 @@ const STEPS = [
   {
     icon: <ChatIcon />,
     title: 'Conversa',
-    text: 'Recibe mensajes por el chat de la página o directo por WhatsApp. Tú decides qué contacto mostrar.',
+    text: 'Recibe mensajes por WhatsApp o deja que los interesados te dejen sus datos. Tú decides si muestras tu número.',
   },
   {
     icon: <HandshakeIcon />,

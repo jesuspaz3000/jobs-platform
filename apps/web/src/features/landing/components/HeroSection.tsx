@@ -17,7 +17,7 @@ import { RegionChip } from '@/features/region';
 import { brand } from '@/theme/palette';
 import QuickSearch from './QuickSearch';
 
-const HIGHLIGHTS = ['Publicar es gratis', 'Contacto directo por WhatsApp', 'Chat dentro de la página', 'Avisos con fotos'];
+const HIGHLIGHTS = ['Publicar es gratis', 'Contacto directo por WhatsApp', 'Tú decides si muestras tu número', 'Avisos con fotos'];
 
 export default function HeroSection() {
   return (
@@ -99,7 +99,7 @@ export default function HeroSection() {
 
         <Box sx={{ mt: { xs: 5, md: 7 } }}>
           <Typography variant="overline" sx={{ color: 'grey.400' }}>
-            Busca avisos por oficio y distrito
+            Busca por oficio y distrito
           </Typography>
           <Box sx={{ mt: 1 }}>
             <QuickSearch />

@@ -1,13 +1,23 @@
 import { z } from 'zod';
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, type Paginated } from '../common/index.js';
 
 // Usuarios de la plataforma. Todos pueden publicar avisos de ambos tipos;
-// ADMIN además accede al panel administrativo (/admin) para moderar.
+// MODERATOR además entra al panel (/admin) a moderar avisos y cuentas; ADMIN puede todo.
 
 export const USER_ROLES = {
   USER: 'Usuario',
+  MODERATOR: 'Moderador',
   ADMIN: 'Administrador',
 } as const;
 export type UserRole = keyof typeof USER_ROLES;
+
+const ROLE_RANK: Record<UserRole, number> = { USER: 0, MODERATOR: 1, ADMIN: 2 };
+
+/** Equipo: entra al panel /admin. */
+export const isStaff = (role: UserRole) => ROLE_RANK[role] > 0;
+
+/** Solo se actúa sobre cuentas de menor rango (así nadie actúa sobre sí mismo ni sobre otro administrador). */
+export const outranks = (actor: UserRole, target: UserRole) => isStaff(actor) && ROLE_RANK[actor] > ROLE_RANK[target];
 
 export const USER_STATUSES = {
   ACTIVE: 'Activo',
@@ -84,6 +94,49 @@ export const changeEmailSchema = z.object({
 });
 export type ChangeEmailInput = z.output<typeof changeEmailSchema>;
 
+export const userIdSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
+export const adminUserStatusSchema = z.object({ status: z.enum(['ACTIVE', 'SUSPENDED'], 'Estado inválido') });
+export type AdminUserStatusInput = z.output<typeof adminUserStatusSchema>;
+
+export const adminUserRoleSchema = z.object({
+  role: z.enum(['USER', 'MODERATOR', 'ADMIN'], 'Elige un rol'),
+  /** La del administrador que hace el cambio. */
+  currentPassword: z.string().min(1, 'Ingresa tu contraseña').max(128),
+});
+export type AdminUserRoleInput = z.output<typeof adminUserRoleSchema>;
+
+/** Registro asistido: sin contraseña, la crea la persona con el enlace que recibe. */
+export const adminCreateUserSchema = z.object({
+  firstName: personNameSchema,
+  lastName: personNameSchema,
+  phone: phoneSchema,
+});
+export type AdminCreateUserInput = z.output<typeof adminCreateUserSchema>;
+
+/** Filtros del panel admin: los inválidos se ignoran. */
+export const adminUserListQuerySchema = z.object({
+  status: z
+    .enum(['ACTIVE', 'SUSPENDED'])
+    .optional()
+    .catch(undefined),
+  role: z
+    .enum(['USER', 'MODERATOR', 'ADMIN'])
+    .optional()
+    .catch(undefined),
+  /** Nombre, celular o correo. */
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .catch(undefined)
+    .transform((v) => v || undefined),
+  page: z.coerce.number().int().min(1).catch(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).catch(DEFAULT_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+});
+export type AdminUserListQuery = z.output<typeof adminUserListQuerySchema>;
+
 // ---------- Responses ----------
 
 export type SessionUser = {
@@ -102,3 +155,23 @@ export type SessionUser = {
 export type MeResponse = {
   user: SessionUser;
 };
+
+/** Fila de /admin/users. */
+export type AdminUserRow = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string | null;
+  role: UserRole;
+  status: UserStatus;
+  postsCount: number;
+  createdAt: string;
+  lastLoginAt: string | null;
+};
+export type AdminUserListResponse = Paginated<AdminUserRow>;
+
+export type PasswordLinkResponse = { url: string; expiresAt: string };
+
+/** Cuenta creada por un administrador y el enlace para que su dueño ponga la contraseña. */
+export type AdminCreateUserResponse = { user: Pick<AdminUserRow, 'id' | 'firstName' | 'lastName' | 'phone'>; link: PasswordLinkResponse };

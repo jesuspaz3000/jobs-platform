@@ -188,7 +188,7 @@ export default function AboutStep({ profile, onSaved, onUpdated, onBack, inDialo
       <Stack sx={{ mt: 2 }}>
         <FormControlLabel
           control={<Switch checked={values.isAvailable} onChange={(e) => set('isAvailable', e.target.checked)} />}
-          label="Estoy buscando trabajo ahora"
+          label="Estoy buscando trabajo ahora (aparezco en “Trabajadores”)"
         />
         <FormControlLabel
           control={<Switch checked={values.hasOwnTools} onChange={(e) => set('hasOwnTools', e.target.checked)} />}
@@ -196,7 +196,7 @@ export default function AboutStep({ profile, onSaved, onUpdated, onBack, inDialo
         />
         <FormControlLabel
           control={<Switch checked={values.showWhatsapp} onChange={(e) => set('showWhatsapp', e.target.checked)} />}
-          label="Mostrar mi WhatsApp para que me escriban"
+          label="Mostrar mi WhatsApp en mi perfil (solo a quienes ingresan con su cuenta)"
         />
       </Stack>
 

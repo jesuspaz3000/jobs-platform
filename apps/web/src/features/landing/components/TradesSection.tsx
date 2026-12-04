@@ -18,7 +18,7 @@ export default function TradesSection() {
         <SectionHeading
           eyebrow="Oficios"
           title="Encuentra a quien necesitas"
-          subtitle="Desde ayudantes y operarios hasta ingenieros y arquitectos. Toca un oficio para ver sus avisos."
+          subtitle="Desde ayudantes y operarios hasta ingenieros y arquitectos. Toca un oficio para ver quién está disponible."
         />
 
         {GROUP_ORDER.map((group) => (
@@ -31,7 +31,7 @@ export default function TradesSection() {
                 <Grid key={trade.slug} size={{ xs: 6, sm: 4, md: 3 }}>
                   <Paper
                     component={Link}
-                    href={`${routes.posts}?trade=${trade.slug}`}
+                    href={`${routes.workers}?trade=${trade.slug}`}
                     variant="outlined"
                     sx={{
                       p: 2,

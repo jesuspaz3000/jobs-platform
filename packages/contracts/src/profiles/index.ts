@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ubigeoSchema } from '../locations/index.js';
 import { mediaIdSchema, type MediaResponse } from '../media/index.js';
+import type { PayPeriod } from '../posts/index.js';
 import { TRADES, type TradeSlug } from '../trades/index.js';
 import { personNameSchema } from '../users/index.js';
 
@@ -61,6 +62,13 @@ export const SKILL_SUGGESTIONS: Record<TradeSlug, readonly string[]> = {
 export function suggestedSkills(tradeSlugs: readonly string[]): string[] {
   const all = tradeSlugs.flatMap((slug) => SKILL_SUGGESTIONS[slug as TradeSlug] ?? []);
   return [...new Set(all)];
+}
+
+/** Tareas que corresponden a estos oficios: quita las sugeridas solo para otros (las propias se quedan). */
+export function relevantSkills(skills: readonly string[], tradeSlugs: readonly string[]): string[] {
+  const fits = new Set(suggestedSkills(tradeSlugs));
+  const known = new Set(Object.values(SKILL_SUGGESTIONS).flat());
+  return skills.filter((s) => fits.has(s) || !known.has(s));
 }
 
 // ---------- Campos ----------
@@ -177,11 +185,13 @@ export type PublicProfileResponse = {
   provinceName: string | null;
   isAvailable: boolean;
   hasOwnTools: boolean;
-  /** E.164 (+519XXXXXXXX) solo si el usuario eligió mostrar su WhatsApp. */
-  whatsappPhone: string | null;
+  /** Eligió mostrar su WhatsApp: se pide con POST /profiles/:id/contact (con sesión). */
+  hasWhatsapp: boolean;
   skills: string[];
   trades: ProfileTrade[];
   portfolio: PortfolioItemResponse[];
+  /** Su aviso "Disponible" vigente más reciente. */
+  ad: { id: number; title: string; payAmount: number | null; payPeriod: PayPeriod } | null;
   /** ISO: "En ChambaPro desde ...". */
   memberSince: string;
 };

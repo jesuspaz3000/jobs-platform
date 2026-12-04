@@ -19,6 +19,8 @@ export const AUTH_LIMITS = {
   forgotPassword: { ttl: 15 * MINUTE, limit: 5 },
   resetPassword: { ttl: MINUTE, limit: 10 },
   changeEmail: { ttl: 15 * MINUTE, limit: 10 },
+  /** Pide la contraseña del administrador: evita que se adivine desde una sesión ajena. */
+  changeRole: { ttl: 15 * MINUTE, limit: 10 },
 } as const;
 
 /** Subida de imágenes por IP (fotos de perfil, trabajos y avisos). */
@@ -26,6 +28,9 @@ export const UPLOAD_LIMIT = { ttl: HOUR, limit: 120 } as const;
 
 /** Publicar avisos por IP (además del máximo de avisos abiertos por cuenta). */
 export const POST_CREATE_LIMIT = { ttl: HOUR, limit: 20 } as const;
+
+/** Pedir un contacto o marcar "Me interesa", por IP (además del máximo diario por cuenta). */
+export const CONTACT_LIMIT = { ttl: HOUR, limit: 60 } as const;
 
 @Module({
   imports: [

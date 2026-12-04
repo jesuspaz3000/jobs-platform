@@ -18,11 +18,12 @@ import { useAuthStore } from '@/features/auth';
 import { placeLabel, publishedLabel } from '../lib/format';
 import { ownerStatus } from '../lib/status';
 import PostPhotos from './PostPhotos';
-import { PostAuthorBox, PostContact, PostFacts, SafetyTip } from './PostSections';
+import PostContact from './PostContact';
+import { PostAuthorBox, PostFacts, SafetyTip } from './PostSections';
 import PostTypeChip from './PostTypeChip';
 
 /** Panel derecho del listado: el aviso elegido completo (fotos, condiciones, detalle y contacto). */
-export default function PostPanel({ post }: { post: PostResponse }) {
+export default function PostPanel({ post, onInterestChange }: { post: PostResponse; onInterestChange?: (interested: boolean) => void }) {
   const isOwner = useAuthStore((s) => s.user?.id === post.author.id);
   const status = ownerStatus(post);
 
@@ -69,7 +70,7 @@ export default function PostPanel({ post }: { post: PostResponse }) {
       </Stack>
 
       <Box sx={{ mt: 2.5 }}>
-        <PostContact post={post} direction="row" />
+        <PostContact post={post} direction="row" onInterestChange={onInterestChange} />
       </Box>
 
       {post.images.length > 0 && (

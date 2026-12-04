@@ -1,4 +1,4 @@
-import type { SessionUser } from '@jobs/contracts';
+import { isStaff, type SessionUser } from '@jobs/contracts';
 import { routes } from '@/config/routes';
 
 const AUTH_PAGES = [routes.login, routes.register, routes.forgotPassword, routes.resetPassword];
@@ -13,9 +13,9 @@ export function safeNext(next: string | null | undefined): string | null {
   return next;
 }
 
-/** Destino tras ingresar: la página que pidió sesión; si no, admin -> panel, usuario -> landing. */
+/** Destino tras ingresar: la página que pidió sesión; si no, equipo -> panel, usuario -> landing. */
 export function afterLoginPath(user: Pick<SessionUser, 'role'>, next: string | null | undefined): string {
-  return safeNext(next) ?? (user.role === 'ADMIN' ? routes.admin.home : routes.home);
+  return safeNext(next) ?? (isStaff(user.role) ? routes.admin.home : routes.home);
 }
 
 /** Destino tras registrarse: la página que pidió sesión; si no, completar el perfil. */

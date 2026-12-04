@@ -3,6 +3,8 @@
 export const routes = {
   home: '/',
   posts: '/jobs',
+  /** Directorio de personas disponibles. */
+  workers: '/workers',
   newPost: '/jobs/new',
   post: (id: number) => `/jobs/${id}`,
   editPost: (id: number) => `/jobs/${id}/edit`,

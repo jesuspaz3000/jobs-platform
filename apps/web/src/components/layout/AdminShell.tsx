@@ -6,7 +6,7 @@ import AppBar from '@mui/material/AppBar';
 import Avatar from '@mui/material/Avatar';
 import Tooltip from '@mui/material/Tooltip';
 import LogoutIcon from '@mui/icons-material/Logout';
-import type { SessionUser } from '@jobs/contracts';
+import { type SessionUser, USER_ROLES } from '@jobs/contracts';
 import { LogoutDialog, initials } from '@/features/auth';
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
@@ -37,7 +37,7 @@ const NAV = [
   { label: 'Resumen', href: routes.admin.home, icon: <DashboardIcon /> },
   { label: 'Avisos', href: routes.admin.posts, icon: <CampaignIcon /> },
   { label: 'Usuarios', href: routes.admin.users, icon: <GroupIcon /> },
-  { label: 'Oficios', href: routes.admin.trades, icon: <ConstructionIcon /> },
+  { label: 'Oficios', href: routes.admin.trades, icon: <ConstructionIcon />, adminOnly: true },
 ];
 
 // Estructura del panel administrativo: menú lateral fijo en escritorio, deslizable en móvil.
@@ -59,7 +59,7 @@ export default function AdminShell({ children, user }: { children: React.ReactNo
         </Typography>
       </Box>
       <List sx={{ px: 1.5 }} onClick={() => setMobileOpen(false)}>
-        {NAV.map((item) => {
+        {NAV.filter((item) => !item.adminOnly || user.role === 'ADMIN').map((item) => {
           const active = isActive(item.href);
           return (
             <ListItemButton
@@ -100,7 +100,7 @@ export default function AdminShell({ children, user }: { children: React.ReactNo
             {user.firstName} {user.lastName}
           </Typography>
           <Typography variant="caption" sx={{ color: 'grey.500' }}>
-            Administrador
+            {USER_ROLES[user.role]}
           </Typography>
         </Box>
         <Tooltip title="Salir">

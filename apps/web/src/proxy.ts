@@ -4,7 +4,7 @@ import { PRIVATE_PREFIXES, routes } from '@/config/routes';
 
 // Next.js 16: "proxy" reemplaza a "middleware" (runtime Node.js).
 // Chequeo OPTIMISTA: solo mira si existe la cookie de sesión para no renderizar páginas privadas
-// a visitantes sin sesión. La validación real (sesión vigente, rol ADMIN) la hace la API.
+// a visitantes sin sesión. La validación real (sesión vigente, rol del equipo) la hace la API.
 // La landing y el listado de avisos son públicos: cualquiera puede mirar sin registrarse.
 
 const SESSION_COOKIE = 'chambapro_sid';

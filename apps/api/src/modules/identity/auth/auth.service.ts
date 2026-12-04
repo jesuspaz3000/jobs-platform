@@ -19,7 +19,7 @@ import { PasswordService } from './password.service.js';
 import { SessionsService } from './sessions.service.js';
 
 const INVALID_CREDENTIALS = 'Celular, correo o contraseña incorrectos';
-const PHONE_TAKEN = 'phone: Ya existe una cuenta con ese celular';
+export const PHONE_TAKEN = 'phone: Ya existe una cuenta con ese celular';
 const EMAIL_TAKEN = 'email: Ya existe una cuenta con ese correo';
 
 export type IssuedSession = { token: string; expiresAt: Date; me: MeResponse };

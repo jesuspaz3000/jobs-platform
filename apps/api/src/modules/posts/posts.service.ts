@@ -3,14 +3,20 @@ import {
   type AdminPostListQuery,
   type AdminPostListResponse,
   type AdminPostRow,
+  type ContactMode,
+  type ContactResponse,
+  isStaff,
   likePattern,
   MAX_OPEN_POSTS,
   paginated,
   type PayPeriod,
   type PostDuration,
   type PostInput,
+  type PostInterestInput,
+  type PostInterestRow,
   type PostListQuery,
   type PostListResponse,
+  type PostOwnerStats,
   type PostResponse,
   type PostStatus,
   type PostSummary,
@@ -19,6 +25,7 @@ import {
 } from '@jobs/contracts';
 import type { Tx } from '../../shared/database/database.module.js';
 import type { AuthContext } from '../../shared/http/request-context.js';
+import { ContactsService } from '../contacts/index.js';
 import { MediaService, toMediaResponse } from '../media/index.js';
 import { type PostFilters, type PostRow, PostsRepository, type PostValues } from './posts.repository.js';
 
@@ -42,6 +49,7 @@ export class PostsService {
   constructor(
     private readonly repo: PostsRepository,
     private readonly media: MediaService,
+    private readonly contacts: ContactsService,
   ) {}
 
   // ---------- Público ----------
@@ -64,20 +72,58 @@ export class PostsService {
     );
   }
 
-  /** Detalle. Un aviso pausado, cubierto, vencido o dado de baja solo lo ven su autor y los administradores. */
+  /** Detalle. Un aviso pausado, cubierto, vencido o dado de baja solo lo ven su autor y el equipo. */
   async get(id: number, viewer: AuthContext | undefined): Promise<PostResponse> {
     const row = await this.repo.findById(id);
-    const canSeeHidden = !!viewer && (viewer.user.id === row?.authorId || viewer.user.role === 'ADMIN');
+    const canSeeHidden = !!viewer && (viewer.user.id === row?.authorId || isStaff(viewer.user.role));
     if (!row || (!isVisible(row) && !canSeeHidden)) throw new NotFoundException(NOT_FOUND);
-    return this.toResponse(row, await this.related([row]));
+    if (viewer?.user.id === row.authorId) return this.loadOwn(row.authorId, id);
+    const [related, myInterest] = await Promise.all([this.related([row]), viewer ? this.contacts.isInterested(id, viewer.user.id) : false]);
+    return this.toResponse(row, related, { myInterest });
+  }
+
+  // ---------- Contacto (con sesión) ----------
+
+  /** WhatsApp del autor. El número nunca viaja con el aviso: se pide al tocar "Escribir por WhatsApp". */
+  async contact(id: number, viewer: AuthContext): Promise<ContactResponse> {
+    const row = await this.contactable(id, 'WHATSAPP');
+    await this.contacts.reveal(viewer.user.id, row.authorId, id);
+    return { whatsappPhone: row.authorPhone };
+  }
+
+  async addInterest(id: number, viewer: AuthContext, { message }: PostInterestInput): Promise<void> {
+    const row = await this.contactable(id, 'INTEREST');
+    await this.contacts.addInterest(row, viewer.user.id, message);
+  }
+
+  withdrawInterest(id: number, viewer: AuthContext): Promise<void> {
+    return this.contacts.withdrawInterest(id, viewer.user.id);
+  }
+
+  private async contactable(id: number, mode: ContactMode): Promise<PostRow> {
+    const row = await this.repo.findById(id);
+    if (!row || !isVisible(row)) throw new NotFoundException(NOT_FOUND);
+    if (row.contactMode !== mode) throw new ForbiddenException('Este aviso cambió la forma de contacto. Recarga la página.');
+    return row;
   }
 
   // ---------- Mis avisos ----------
 
   async mine(authorId: number): Promise<PostResponse[]> {
     const { rows } = await this.repo.list({ authorId }, { limit: 100, offset: 0 });
-    const related = await this.related(rows);
-    return rows.map((row) => this.toResponse(row, related));
+    const [related, stats] = await Promise.all([this.related(rows), this.contacts.statsOf(rows.map((r) => r.id))]);
+    return rows.map((row) => this.toResponse(row, related, { stats: stats.get(row.id) }));
+  }
+
+  /** Interesados de un aviso propio (con su celular: aceptaron compartirlo). */
+  async interests(authorId: number, id: number): Promise<PostInterestRow[]> {
+    await this.ownRow(authorId, id);
+    return this.contacts.listInterests(id);
+  }
+
+  async markInterestsSeen(authorId: number, id: number): Promise<void> {
+    await this.ownRow(authorId, id);
+    await this.contacts.markSeen(id);
   }
 
   async create(authorId: number, input: PostInput): Promise<PostResponse> {
@@ -138,6 +184,8 @@ export class PostsService {
   async adminSetStatus(id: number, status: Extract<PostStatus, 'ACTIVE' | 'HIDDEN'>, admin: AuthContext): Promise<PostResponse> {
     const row = await this.repo.findById(id);
     if (!row) throw new NotFoundException(NOT_FOUND);
+    // Un moderador no restaura el aviso que le dieron de baja.
+    if (row.authorId === admin.user.id && admin.user.role !== 'ADMIN') throw new ForbiddenException('No puedes moderar tus propios avisos.');
     await this.repo.setStatus(id, { status });
     return this.get(id, admin);
   }
@@ -154,16 +202,21 @@ export class PostsService {
 
   /** Aviso del autor que todavía puede cambiar (uno dado de baja por moderación ya no). */
   private async ownEditable(authorId: number, id: number): Promise<PostRow> {
-    const row = await this.repo.findById(id);
-    if (!row || row.authorId !== authorId) throw new NotFoundException(NOT_FOUND);
+    const row = await this.ownRow(authorId, id);
     if (row.status === 'HIDDEN') throw new ForbiddenException('Este aviso fue dado de baja por moderación y no se puede modificar.');
     return row;
   }
 
   private async loadOwn(authorId: number, id: number): Promise<PostResponse> {
+    const row = await this.ownRow(authorId, id);
+    const [related, stats] = await Promise.all([this.related([row]), this.contacts.statsOf([id])]);
+    return this.toResponse(row, related, { stats: stats.get(id) });
+  }
+
+  private async ownRow(authorId: number, id: number): Promise<PostRow> {
     const row = await this.repo.findById(id);
     if (!row || row.authorId !== authorId) throw new NotFoundException(NOT_FOUND);
-    return this.toResponse(row, await this.related([row]));
+    return row;
   }
 
   /** Valida distrito, oficios y fotos (todas del autor) y arma los valores a guardar. */
@@ -184,6 +237,7 @@ export class PostsService {
       payPeriod: input.payPeriod,
       startDate: input.startDate,
       duration: input.duration,
+      contactMode: input.contactMode,
     };
     return { values, tradeIds: input.tradeSlugs.map((slug) => ids.get(slug)!), mediaIds: images.map((m) => m.id) };
   }
@@ -223,14 +277,17 @@ export class PostsService {
     };
   }
 
-  private toResponse(row: PostRow, related: Related): PostResponse {
+  private toResponse(row: PostRow, related: Related, extra: { myInterest?: boolean; stats?: PostOwnerStats } = {}): PostResponse {
     return {
       ...this.toSummary(row, related),
       description: row.description,
       districtUbigeo: row.districtUbigeo,
       locationReference: row.locationReference,
       images: related.images.filter((i) => i.postId === row.id).map(toMediaResponse),
-      whatsappPhone: isVisible(row) ? row.authorPhone : null,
+      contactMode: row.contactMode as ContactMode,
+      canContact: isVisible(row),
+      myInterest: extra.myInterest ?? false,
+      stats: extra.stats ?? null,
       status: row.status as PostStatus,
       // Todo aviso nace con fecha de vencimiento (columna nullable solo por historia).
       expiresAt: (row.expiresAt ?? row.createdAt).toISOString(),

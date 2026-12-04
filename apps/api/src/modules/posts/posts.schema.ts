@@ -35,6 +35,8 @@ export const posts = pgTable(
     startDate: date({ mode: 'string' }),
     /** Por cuánto tiempo es el trabajo: DAYS | WEEKS | MONTHS | PERMANENT (aproximado). */
     duration: varchar({ length: 20 }),
+    /** WHATSAPP: quien inicia sesión ve el número. INTEREST: no se muestra, los interesados dejan sus datos. */
+    contactMode: varchar({ length: 20 }).notNull().default('WHATSAPP'),
     /** Reservado: otro WhatsApp para este aviso. Hoy se usa siempre el celular de la cuenta. */
     contactPhone: varchar({ length: 20 }),
     status: varchar({ length: 20 }).notNull().default('ACTIVE'), // ACTIVE | PAUSED | CLOSED | HIDDEN

@@ -28,6 +28,7 @@ describe('destinos tras autenticarse', () => {
 
   it('sin destino: admin al panel, usuario a la landing, registro a completar perfil', () => {
     expect(afterLoginPath({ role: 'ADMIN' }, null)).toBe('/admin');
+    expect(afterLoginPath({ role: 'MODERATOR' }, null)).toBe('/admin');
     expect(afterLoginPath({ role: 'USER' }, 'https://malo.com')).toBe('/');
     expect(afterRegisterPath(null)).toBe('/account?welcome=1');
   });

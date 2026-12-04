@@ -1,7 +1,7 @@
 import type { PostListQuery } from '@jobs/contracts';
 import { routes } from '@/config/routes';
 
-export type PostFiltersValue = Pick<PostListQuery, 'type' | 'trade' | 'district' | 'province'>;
+export type PostFiltersValue = Pick<PostListQuery, 'trade' | 'district' | 'province'>;
 
 /**
  * URL del listado con sus filtros (sin la página 1, que es la por defecto).
@@ -9,7 +9,6 @@ export type PostFiltersValue = Pick<PostListQuery, 'type' | 'trade' | 'district'
  */
 export function postsHref(filters: Partial<PostFiltersValue>, page = 1, post?: number): string {
   const params = new URLSearchParams();
-  if (filters.type) params.set('type', filters.type);
   if (filters.trade) params.set('trade', filters.trade);
   if (filters.province) params.set('province', filters.province);
   if (filters.district) params.set('district', filters.district);

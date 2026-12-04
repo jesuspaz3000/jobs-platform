@@ -36,7 +36,7 @@ const AUDIENCES = [
       'Avisa que estás disponible y desde cuándo',
       'Muestra tus oficios, tu experiencia y fotos de trabajos anteriores',
       'Revisa los avisos de “Se necesita” de tu distrito',
-      'Te contactan por el chat de la página o por WhatsApp',
+      'Te contactan por WhatsApp o dejándote sus datos',
     ],
     cta: { label: 'Publicar que estoy disponible', href: `${routes.newPost}?type=AVAILABLE` },
     dark: true,

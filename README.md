@@ -35,17 +35,21 @@ npm run dev:web           # Web en http://localhost:3000
 ## Rutas de la web
 
 - `/`: landing pública
-- `/jobs`: listado de avisos (`?type=&trade=&district=&province=&page=`); sin provincia usa la zona elegida
+- `/jobs`: avisos "Se necesita" (`?trade=&district=&province=&page=`); sin provincia usa la zona elegida
+- `/workers`: directorio de personas disponibles (`?q=&group=&trade=&district=&province=&years=&tools=1&photos=1&ad=1&sort=&page=`).
+  Quien tiene un aviso "Disponible" vigente sale con lo que ofrece ahí; quien no (y busca trabajo), con su perfil
 - `/jobs/{id}`: detalle con WhatsApp; `/jobs/{id}/edit`: editar (solo el autor)
 - `/login` y `/register`: ingreso y registro
 - `/forgot-password` y `/reset-password`: recuperar la contraseña
 - `/jobs/new` y `/account`: requieren sesión
 - `/account/jobs`: mis avisos (pausar, cubierto, renovar, editar, borrar)
+- `/admin/users`: buscar usuarios, suspender o reactivar, cambiar roles, registrar a quien no puede hacerlo solo
+  (crea su contraseña con un enlace) y generar un enlace de contraseña (para quien no tiene correo)
 - `/admin/jobs`: moderación de avisos (dar de baja o restaurar)
 - `/account/profile`: perfil de trabajo guiado ("CV sin papeles") con fotos de sus trabajos
 - `/profile/{id}`: perfil público para compartir; el dueño lo edita ahí mismo, parte por parte
 - URLs, anclas y parámetros en inglés; los textos de la interfaz, en español
-- `/admin`: panel administrativo (rol ADMIN)
+- `/admin`: panel administrativo. `MODERATOR`: modera avisos, ve usuarios y suspende cuentas normales; `ADMIN`: todo
 
 ## Cuentas
 
@@ -66,7 +70,10 @@ npm run dev:web           # Web en http://localhost:3000
 - Dos tipos: **Se necesita** (busca personal) y **Disponible** (ofrece su trabajo).
 - Modalidad de pago: por contrato (presupuesto estimado o "a cotizar"), jornal, sueldo fijo (semanal/mensual) o a tratar.
   Al publicar se sugiere según el oficio (maestros y contratistas: contrato; ayudantes: jornal; operarios: sueldo).
-- Contacto por WhatsApp con el celular de la cuenta, con un mensaje ya escrito que menciona el aviso.
+- Se miran sin cuenta; para contactar hay que ingresar. El celular no viaja con el aviso ni con el perfil: se pide con
+  `POST /posts/{id}/contact` o `POST /profiles/{id}/contact` (máximo 30 personas por día y por cuenta).
+- Quien publica elige: por WhatsApp, o "que me dejen sus datos" (su número no se muestra; los interesados comparten el
+  suyo y los ve en "Mis avisos", con un correo de aviso si tiene).
 - Vencen a los 30 días (`POST_TTL_DAYS`) y se renuevan con un toque. Máximo 10 abiertos por cuenta.
 - Estados: activo, pausado, cubierto y dado de baja (moderación: el autor ya no lo puede cambiar).
 

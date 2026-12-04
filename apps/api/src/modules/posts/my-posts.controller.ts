@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -7,6 +7,7 @@ import {
   myPostStatusSchema,
   type PostInput,
   postInputSchema,
+  type PostInterestRow,
   type PostResponse,
 } from '@jobs/contracts';
 import { CurrentAuth } from '../../shared/http/current-auth.decorator.js';
@@ -59,6 +60,20 @@ export class MyPostsController {
   @ApiOperation({ summary: 'Renovar: activo por 30 días más desde hoy' })
   renew(@CurrentAuth() auth: AuthContext, @Param('id', { schema: postIdSchema }) id: number): Promise<PostResponse> {
     return this.posts.renew(auth.user.id, id);
+  }
+
+  @Get(':id/interests')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Interesados en mi aviso, con su celular' })
+  interests(@CurrentAuth() auth: AuthContext, @Param('id', { schema: postIdSchema }) id: number): Promise<PostInterestRow[]> {
+    return this.posts.interests(auth.user.id, id);
+  }
+
+  @Post(':id/interests/seen')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Marcar como vistos los interesados' })
+  markInterestsSeen(@CurrentAuth() auth: AuthContext, @Param('id', { schema: postIdSchema }) id: number): Promise<void> {
+    return this.posts.markInterestsSeen(auth.user.id, id);
   }
 
   @Delete(':id')

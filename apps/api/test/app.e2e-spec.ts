@@ -308,13 +308,21 @@ describe('API (e2e)', () => {
 
       const server = app.getHttpServer();
       const pub = await request(server).get(`/profiles/${me.user.id}`).expect(200);
-      expect(pub.body).toMatchObject({ id: me.user.id, firstName: 'Pedro', whatsappPhone: me.user.phone, trades: [{ slug: 'gasfitero' }] });
+      expect(pub.body).toMatchObject({ id: me.user.id, firstName: 'Pedro', hasWhatsapp: true, trades: [{ slug: 'gasfitero' }] });
       expect(pub.body).not.toHaveProperty('phone');
       expect(pub.body).not.toHaveProperty('email');
+      expect(JSON.stringify(pub.body)).not.toContain(me.user.phone);
+
+      // El número se pide aparte y con sesión.
+      await request(server).post(`/profiles/${me.user.id}/contact`).set('X-Forwarded-For', nextIp()).expect(401);
+      const other = await newUser();
+      const contact = await other.post(`/profiles/${me.user.id}/contact`).set('X-Forwarded-For', nextIp()).expect(200);
+      expect(contact.body).toEqual({ whatsappPhone: me.user.phone });
 
       await agent.patch('/me/profile').send({ showWhatsapp: false }).expect(200);
+      await other.post(`/profiles/${me.user.id}/contact`).set('X-Forwarded-For', nextIp()).expect(403);
       const hidden = await request(server).get(`/profiles/${me.user.id}`).expect(200);
-      expect(hidden.body.whatsappPhone).toBeNull();
+      expect(hidden.body.hasWhatsapp).toBe(false);
 
       await request(server).get('/profiles/999999999').expect(404);
     });
@@ -338,6 +346,7 @@ describe('API (e2e)', () => {
       workersNeeded: 2,
       payAmount: 90,
       payPeriod: 'DAY',
+      contactMode: 'WHATSAPP',
       ...extra,
     });
 
@@ -367,7 +376,7 @@ describe('API (e2e)', () => {
         imagesCount: 1,
         author: { firstName: 'Pedro' },
       });
-      expect(post.whatsappPhone).toMatch(/^\+519\d{8}$/);
+      expect(post).toMatchObject({ contactMode: 'WHATSAPP', canContact: true, stats: { contacts: 0, interests: 0, newInterests: 0 } });
       // Vence en ~30 días.
       const days = (new Date(post.expiresAt).getTime() - Date.now()) / 86_400_000;
       expect(days).toBeGreaterThan(29);
@@ -394,7 +403,7 @@ describe('API (e2e)', () => {
       expect(await ids('pageSize=50')).not.toContain(post.id);
       await request(server).get(`/posts/${post.id}`).expect(404);
       const own = await agent.get(`/posts/${post.id}`).expect(200);
-      expect(own.body).toMatchObject({ status: 'PAUSED', whatsappPhone: null });
+      expect(own.body).toMatchObject({ status: 'PAUSED', canContact: false });
 
       await agent.patch(`/me/posts/${post.id}/status`).send({ status: 'CLOSED' }).expect(200);
       const renewed = await agent.post(`/me/posts/${post.id}/renew`).expect(200);
@@ -406,6 +415,60 @@ describe('API (e2e)', () => {
 
       await agent.delete(`/me/posts/${post.id}`).expect(204);
       await request(server).get(`/posts/${post.id}`).expect(404);
+    });
+
+    it('trabajadores: una persona por tarjeta, con filtros y sin celular', async () => {
+      const agent = await newUser();
+      const { id } = (await agent.get('/me/profile').expect(200)).body;
+      const server = app.getHttpServer();
+      const list = async (query: string) => (await request(server).get(`/workers?pageSize=50&sort=recent&${query}`).expect(200)).body.items;
+      const find = async (query: string) => (await list(query)).find((w: { id: number }) => w.id === id);
+
+      // Sin oficios ni aviso (p. ej. un cliente) no aparece.
+      expect(await find('')).toBeUndefined();
+
+      await agent
+        .put('/me/profile/trades')
+        .send({ trades: [{ slug: 'gasfitero', yearsExperience: 6 }, { slug: 'arquitecto', yearsExperience: 1 }] })
+        .expect(200);
+      await agent.patch('/me/profile').send({ districtUbigeo: district, skills: ['Detección de fugas'], hasOwnTools: true }).expect(200);
+      const worker = await find(`district=${district}`);
+      expect(worker).toMatchObject({ firstName: 'Pedro', hasOwnTools: true, ad: null, worksCount: 0, skillsCount: 1 });
+      expect(worker.trades[0]).toEqual({ slug: 'gasfitero', name: 'Gasfitero', yearsExperience: 6 });
+      expect(JSON.stringify(worker)).not.toContain('+51');
+
+      for (const yes of ['trade=gasfitero', 'group=PROFESIONAL', 'trade=gasfitero&years=6', 'tools=1', 'q=deteccion', 'q=GASFITERO', `province=${LAUNCH_REGION.province.code}`, 'sort=experience', 'sort=complete', 'years=abc&group=X']) {
+        expect(await find(yes), yes).toBeDefined();
+      }
+      // Los años cuentan en el oficio elegido.
+      for (const no of ['trade=pintor', 'group=OBRA', 'trade=arquitecto&years=3', 'photos=1', 'ad=1', 'q=zzzz', `district=${LAUNCH_REGION.districts[1].code}`]) {
+        expect(await find(no), no).toBeUndefined();
+      }
+
+      // Su aviso "Disponible" se une a la misma tarjeta, también por oficio y distrito del aviso.
+      const ad = await agent
+        .post('/me/posts')
+        .send(hiring({ type: 'AVAILABLE', title: 'Pintor disponible', tradeSlugs: ['pintor'], districtUbigeo: LAUNCH_REGION.districts[1].code }))
+        .expect(201);
+      expect(await find('trade=pintor&ad=1')).toMatchObject({
+        headline: 'Pintor disponible',
+        trades: [{ slug: 'pintor', yearsExperience: null }],
+        skills: [], // "Detección de fugas" es de gasfitero
+        districtName: LAUNCH_REGION.districts[1].name,
+        ad: { id: ad.body.id, payAmount: 90 },
+      });
+      // Con aviso, ya no sale por los oficios ni el distrito del perfil.
+      for (const no of ['trade=gasfitero', 'group=PROFESIONAL', `district=${district}`, 'trade=pintor&years=1']) {
+        expect(await find(no), no).toBeUndefined();
+      }
+      expect(await find(`district=${LAUNCH_REGION.districts[1].code}`)).toBeDefined();
+      expect((await request(server).get(`/profiles/${id}`).expect(200)).body.ad).toMatchObject({ id: ad.body.id });
+
+      // Ya no busca trabajo: sigue mientras su aviso esté vigente, y desaparece al cubrirlo.
+      await agent.patch('/me/profile').send({ isAvailable: false }).expect(200);
+      expect(await find('')).toBeDefined();
+      await agent.patch(`/me/posts/${ad.body.id}/status`).send({ status: 'CLOSED' }).expect(200);
+      expect(await find('')).toBeUndefined();
     });
 
     it('modalidad de pago: contrato con estimado o a cotizar; jornal y sueldo con monto', async () => {
@@ -441,7 +504,199 @@ describe('API (e2e)', () => {
       await other.delete(`/me/posts/${post.id}`).expect(404);
     });
 
-    it('moderación: solo administradores; un aviso dado de baja desaparece y el autor no lo puede reactivar', async () => {
+    it('usuarios: buscar, suspender (cierra sesión y oculta su perfil) y enlace de contraseña; solo administradores', async () => {
+      const agent = await newUser();
+      const { body: me } = await agent.get('/auth/me').expect(200);
+      const admin = await newUser();
+      const { body: adminMe } = await admin.get('/auth/me').expect(200);
+      await app.get<Database>(DB).update(users).set({ role: 'ADMIN' }).where(inArray(users.id, [adminMe.user.id]));
+      const { id, phone } = me.user as { id: number; phone: string };
+      const server = app.getHttpServer();
+      const post = (path: string, body: object) => request(server).post(path).set('X-Forwarded-For', nextIp()).send(body);
+
+      await agent.get('/admin/users').expect(404);
+      await agent.post(`/admin/users/${id}/password-link`).expect(404);
+      await agent.patch(`/admin/users/${adminMe.user.id}/status`).send({ status: 'SUSPENDED' }).expect(404);
+
+      // El celular se encuentra aunque se escriba con espacios.
+      const q = `${phone.slice(3, 6)} ${phone.slice(6, 9)} ${phone.slice(9)}`;
+      const found = await admin.get('/admin/users').query({ q }).expect(200);
+      expect(found.body.items).toHaveLength(1);
+      expect(found.body.items[0]).toMatchObject({ id, phone, status: 'ACTIVE', role: 'USER', postsCount: 0 });
+      expect(JSON.stringify(found.body)).not.toContain('passwordHash');
+
+      // El enlace nuevo anula el anterior.
+      const tokenOf = (url: string) => /#token=([\w-]+)$/.exec(url)![1];
+      const first = await admin.post(`/admin/users/${id}/password-link`).expect(201);
+      const link = await admin.post(`/admin/users/${id}/password-link`).expect(201);
+      expect(link.headers['cache-control']).toBe('no-store');
+      await post('/auth/reset-password', { token: tokenOf(first.body.url), password: 'clave-nueva-1' }).expect(400);
+      await post('/auth/reset-password', { token: tokenOf(link.body.url), password: 'clave-nueva-1' }).expect(204);
+      const pending = await admin.post(`/admin/users/${id}/password-link`).expect(201);
+      const login = () => agent.post('/auth/login').set('X-Forwarded-For', nextIp()).send({ identifier: phone, password: 'clave-nueva-1' });
+      await login().expect(200);
+
+      await admin.patch(`/admin/users/${id}/status`).send({ status: 'SUSPENDED' }).expect(204);
+      await agent.get('/auth/me').expect(401);
+      await login().expect(403);
+      await request(server).get(`/profiles/${id}`).expect(404);
+      await post('/auth/reset-password', { token: tokenOf(pending.body.url), password: 'clave-nueva-2' }).expect(400);
+      await admin.post(`/admin/users/${id}/password-link`).expect(403);
+      const suspended = await admin.get('/admin/users').query({ q, status: 'SUSPENDED' }).expect(200);
+      expect(suspended.body.total).toBe(1);
+
+      await admin.patch(`/admin/users/${id}/status`).send({ status: 'ACTIVE' }).expect(204);
+      await login().expect(200);
+
+      // Ni a sí mismo ni a otro administrador; el estado debe ser válido.
+      await admin.patch(`/admin/users/${adminMe.user.id}/status`).send({ status: 'SUSPENDED' }).expect(403);
+      await admin.post(`/admin/users/${adminMe.user.id}/password-link`).expect(403);
+      await admin.patch(`/admin/users/${id}/status`).send({ status: 'OTRO' }).expect(400);
+      await admin.post('/admin/users/abc/password-link').expect(400);
+      await admin.patch('/admin/users/999999999/status').send({ status: 'ACTIVE' }).expect(404);
+    });
+
+    it('contacto: el número solo con sesión, con límite diario; "Me interesa" no lo muestra', async () => {
+      const server = app.getHttpServer();
+      const db = app.get<Database>(DB);
+      const author = await newUser();
+      const authorMe = (await author.get('/auth/me').expect(200)).body.user as { id: number; phone: string };
+      const worker = await newUser();
+      const workerMe = (await worker.get('/auth/me').expect(200)).body.user as { id: number; phone: string };
+      const ip = () => ({ 'X-Forwarded-For': nextIp() });
+      const { body: post } = await author.post('/me/posts').send(hiring()).expect(201);
+
+      // Ni el detalle ni el listado traen el celular.
+      for (const path of [`/posts/${post.id}`, '/posts?pageSize=50']) {
+        expect(JSON.stringify((await request(server).get(path).expect(200)).body)).not.toContain(authorMe.phone);
+        expect(JSON.stringify((await worker.get(path).expect(200)).body)).not.toContain(authorMe.phone);
+      }
+      await request(server).post(`/posts/${post.id}/contact`).set(ip()).expect(401);
+      const contact = await worker.post(`/posts/${post.id}/contact`).set(ip()).expect(200);
+      expect(contact.body).toEqual({ whatsappPhone: authorMe.phone });
+      expect(contact.headers['cache-control']).toBe('no-store');
+      await worker.post(`/posts/${post.id}/contact`).set(ip()).expect(200); // repetir no cuenta dos veces
+      await author.post(`/posts/${post.id}/contact`).set(ip()).expect(200); // el propio autor no cuenta
+      expect((await author.get(`/posts/${post.id}`).expect(200)).body.stats.contacts).toBe(1);
+      expect((await worker.get(`/posts/${post.id}`).expect(200)).body.stats).toBeNull();
+      await worker.post(`/posts/${post.id}/interest`).set(ip()).send({}).expect(403);
+
+      // "Que me dejen sus datos".
+      const { body: quiet } = await author.post('/me/posts').send(hiring({ contactMode: 'INTEREST' })).expect(201);
+      await author.post('/me/posts').send(hiring({ contactMode: 'OTRO' })).expect(400);
+      await author.put('/auth/email').set(ip()).send({ email: `autor${authorMe.id}@ejemplo.pe`, currentPassword: 'clave-segura' }).expect(200);
+      const sent = () => mails.filter((m) => m.to === `autor${authorMe.id}@ejemplo.pe`);
+      await worker.post(`/posts/${quiet.id}/contact`).set(ip()).expect(403);
+      await request(server).post(`/posts/${quiet.id}/interest`).set(ip()).send({}).expect(401);
+      await author.post(`/posts/${quiet.id}/interest`).set(ip()).send({}).expect(403);
+      await worker.post(`/posts/${quiet.id}/interest`).set(ip()).send({ message: 'x'.repeat(301) }).expect(400);
+      await worker.post(`/posts/${quiet.id}/interest`).set(ip()).send({ message: 'Puedo desde el lunes' }).expect(204);
+      await vi.waitFor(() => expect(sent()).toHaveLength(1));
+      expect(JSON.stringify(sent())).not.toContain(workerMe.phone);
+      expect((await worker.get(`/posts/${quiet.id}`).expect(200)).body.myInterest).toBe(true);
+
+      await worker.get(`/me/posts/${quiet.id}/interests`).expect(404); // solo el autor
+      const list = await author.get(`/me/posts/${quiet.id}/interests`).expect(200);
+      expect(list.body).toMatchObject([{ user: { id: workerMe.id }, phone: workerMe.phone, message: 'Puedo desde el lunes', isNew: true }]);
+      const stats = async () => (await author.get(`/posts/${quiet.id}`).expect(200)).body.stats;
+      expect(await stats()).toEqual({ contacts: 0, interests: 1, newInterests: 1 });
+      await worker.post(`/me/posts/${quiet.id}/interests/seen`).expect(404);
+      await author.post(`/me/posts/${quiet.id}/interests/seen`).expect(204);
+      expect(await stats()).toEqual({ contacts: 0, interests: 1, newInterests: 0 });
+
+      // Retirar y volver a marcar no repite el correo.
+      await worker.delete(`/posts/${quiet.id}/interest`).expect(204);
+      expect(await stats()).toMatchObject({ interests: 0 });
+      await worker.post(`/posts/${quiet.id}/interest`).set(ip()).send({}).expect(204);
+      expect(await stats()).toMatchObject({ interests: 1 });
+      expect(sent()).toHaveLength(1);
+
+      // Máximo diario: el contacto número 31 se rechaza; a quien ya contactó, sí puede volver a escribirle.
+      const fake = await db
+        .insert(users)
+        .values(
+          Array.from({ length: 29 }, (_, i) => {
+            const phone = `+5190${String(workerMe.id).padStart(5, '0').slice(-5)}${String(i).padStart(2, '0')}`;
+            createdPhones.push(phone);
+            return { phone, passwordHash: 'x', firstName: 'Ana', lastName: 'Quispe', lastLoginAt: new Date() };
+          }),
+        )
+        .returning({ id: users.id });
+      const reach = (id: number) => worker.post(`/profiles/${id}/contact`).set(ip());
+      for (const { id } of fake) await reach(id).expect(200);
+      const last = await newUser();
+      await reach((await last.get('/auth/me').expect(200)).body.user.id).expect(429);
+      await worker.post(`/posts/${post.id}/contact`).set(ip()).expect(200);
+
+      await author.patch(`/me/posts/${post.id}/status`).send({ status: 'PAUSED' }).expect(200);
+      await worker.post(`/posts/${post.id}/contact`).set(ip()).expect(404);
+    });
+
+    it('roles: asignar, permisos del moderador y registro asistido', async () => {
+      const server = app.getHttpServer();
+      const db = app.get<Database>(DB);
+      const idOf = async (a: Awaited<ReturnType<typeof newUser>>) => (await a.get('/auth/me').expect(200)).body.user as { id: number; phone: string };
+      const [admin, mod, user] = [await newUser(), await newUser(), await newUser()];
+      const [adminMe, modMe, userMe] = [await idOf(admin), await idOf(mod), await idOf(user)];
+      await db.update(users).set({ role: 'ADMIN' }).where(inArray(users.id, [adminMe.id]));
+      const setRole = (as: typeof admin, id: number, role: string, currentPassword = 'clave-segura') =>
+        as.patch(`/admin/users/${id}/role`).set('X-Forwarded-For', nextIp()).send({ role, currentPassword });
+      const roleOf = async (id: number) => (await db.select().from(users).where(inArray(users.id, [id])))[0].role;
+
+      await setRole(user, userMe.id, 'ADMIN').expect(404);
+      const wrong = await setRole(admin, modMe.id, 'MODERATOR', 'otra-clave').expect(400);
+      expect(JSON.stringify(wrong.body)).toContain('currentPassword');
+      await setRole(admin, modMe.id, 'JEFE').expect(400);
+      await setRole(admin, adminMe.id, 'USER').expect(403);
+      await setRole(admin, modMe.id, 'MODERATOR').expect(204);
+      await mod.get('/auth/me').expect(401); // se cierran sus sesiones
+      await mod.post('/auth/login').set('X-Forwarded-For', nextIp()).send({ identifier: modMe.phone, password: 'clave-segura' }).expect(200);
+
+      // El moderador: ve usuarios y avisos, suspende usuarios normales; nada más.
+      const team = await mod.get('/admin/users').query({ role: 'MODERATOR', q: modMe.phone }).expect(200);
+      expect(team.body.items).toMatchObject([{ id: modMe.id, role: 'MODERATOR' }]);
+      const { body: ownPost } = await mod.post('/me/posts').send(hiring()).expect(201);
+      const { body: otherPost } = await user.post('/me/posts').send(hiring()).expect(201);
+      await mod.patch(`/admin/posts/${otherPost.id}/status`).send({ status: 'HIDDEN' }).expect(200);
+      await mod.patch(`/admin/posts/${otherPost.id}/status`).send({ status: 'ACTIVE' }).expect(200);
+      await mod.patch(`/admin/posts/${ownPost.id}/status`).send({ status: 'ACTIVE' }).expect(403);
+      await mod.post(`/admin/users/${userMe.id}/password-link`).expect(404);
+      await setRole(mod, userMe.id, 'ADMIN').expect(404);
+      await mod.post('/admin/users').send({ firstName: 'Ana', lastName: 'Quispe', phone: testPhone() }).expect(404);
+      await mod.patch(`/admin/users/${adminMe.id}/status`).send({ status: 'SUSPENDED' }).expect(403);
+      await mod.patch(`/admin/users/${modMe.id}/status`).send({ status: 'SUSPENDED' }).expect(403);
+      await mod.patch(`/admin/users/${userMe.id}/status`).send({ status: 'SUSPENDED' }).expect(204);
+      await setRole(admin, userMe.id, 'MODERATOR').expect(403); // suspendida
+      await mod.patch(`/admin/users/${userMe.id}/status`).send({ status: 'ACTIVE' }).expect(204);
+
+      // Dos administradores que se quitan el rol a la vez: siempre queda uno.
+      await setRole(admin, modMe.id, 'ADMIN').expect(204);
+      await mod.post('/auth/login').set('X-Forwarded-For', nextIp()).send({ identifier: modMe.phone, password: 'clave-segura' }).expect(200);
+      await Promise.all([setRole(admin, modMe.id, 'USER'), setRole(mod, adminMe.id, 'USER')]);
+      expect([await roleOf(adminMe.id), await roleOf(modMe.id)].sort()).toEqual(['ADMIN', 'USER']);
+
+      // Registro asistido: sin contraseña conocida; el perfil se publica cuando ingresa.
+      const boss = await newUser();
+      const bossMe = await idOf(boss);
+      await db.update(users).set({ role: 'ADMIN' }).where(inArray(users.id, [bossMe.id]));
+      ipCounter++;
+      const phone = testPhone();
+      createdPhones.push(`+51${phone}`);
+      const body = { firstName: 'Ana', lastName: 'Quispe', phone, role: 'ADMIN' };
+      await boss.post('/admin/users').send({ ...body, phone: '123' }).expect(400);
+      const created = await boss.post('/admin/users').send(body).expect(201);
+      expect(created.headers['cache-control']).toBe('no-store');
+      expect(await roleOf(created.body.user.id)).toBe('USER');
+      const dup = await boss.post('/admin/users').send(body).expect(409);
+      expect(JSON.stringify(dup.body)).toContain('phone: ');
+      await request(server).get(`/profiles/${created.body.user.id}`).expect(404);
+      const token = /#token=([\w-]+)$/.exec(created.body.link.url as string)![1];
+      await request(server).post('/auth/reset-password').set('X-Forwarded-For', nextIp()).send({ token, password: 'mi-clave-propia' }).expect(204);
+      await request(server).post('/auth/login').set('X-Forwarded-For', nextIp()).send({ identifier: phone, password: 'mi-clave-propia' }).expect(200);
+      await request(server).get(`/profiles/${created.body.user.id}`).expect(200);
+    });
+
+    it('moderación: solo el equipo; un aviso dado de baja desaparece y el autor no lo puede reactivar', async () => {
       const author = await newUser();
       const admin = await newUser();
       const { body: adminMe } = await admin.get('/auth/me').expect(200);

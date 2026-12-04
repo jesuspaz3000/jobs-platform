@@ -10,12 +10,17 @@ export const metadata: Metadata = { title: 'Avisos' };
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-// Moderación de avisos. Filtros en la URL (?status=&q=&page=).
+// Moderación de avisos. Filtros en la URL (?status=&q=&page=&pageSize=).
 async function AdminPostsContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
-  const query = adminPostListQuerySchema.parse({ status: first(params.status), q: first(params.q), page: first(params.page) });
+  const query = adminPostListQuerySchema.parse({
+    status: first(params.status),
+    q: first(params.q),
+    page: first(params.page),
+    pageSize: first(params.pageSize),
+  });
   const data = await getAdminPosts(query);
-  return <AdminPosts data={data} filters={{ status: query.status, q: query.q, page: query.page }} />;
+  return <AdminPosts data={data} />;
 }
 
 export default function AdminPostsPage({ searchParams }: PageProps<'/admin/jobs'>) {

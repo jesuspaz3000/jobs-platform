@@ -12,11 +12,12 @@ import { TRADES } from '@jobs/contracts';
 import { routes } from '@/config/routes';
 import { useRegionDistricts } from '@/features/region';
 
-// Buscador rápido del hero: arma la URL del listado con los filtros
+// Buscador rápido del hero: arma la URL de /workers o /jobs con los filtros
 // (?trade=&province=&district=). Los distritos son los de la zona elegida.
 export default function QuickSearch() {
   const router = useRouter();
   const { region, items: districts } = useRegionDistricts();
+  const [target, setTarget] = useState<'workers' | 'jobs'>('workers');
   const [trade, setTrade] = useState('');
   const [selectedDistrict, setDistrict] = useState('');
   // Si cambia la zona, un distrito de la zona anterior deja de ser válido.
@@ -29,12 +30,17 @@ export default function QuickSearch() {
     if (region) params.set('province', region.provinceCode);
     if (district) params.set('district', district);
     const query = params.toString();
-    router.push(query ? `${routes.posts}?${query}` : routes.posts);
+    const base = target === 'workers' ? routes.workers : routes.posts;
+    router.push(query ? `${base}?${query}` : base);
   };
 
   return (
     <Paper component="form" onSubmit={handleSubmit} elevation={0} sx={{ p: 1.5, borderRadius: 2 }}>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+        <TextField select size="small" label="Busco" value={target} onChange={(e) => setTarget(e.target.value as typeof target)}>
+          <MenuItem value="workers">Trabajadores</MenuItem>
+          <MenuItem value="jobs">Trabajo</MenuItem>
+        </TextField>
         <TextField select size="small" label="Oficio" value={trade} onChange={(e) => setTrade(e.target.value)}>
           <MenuItem value="">Todos los oficios</MenuItem>
           {TRADES.map((t) => (

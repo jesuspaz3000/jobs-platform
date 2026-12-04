@@ -10,8 +10,18 @@ export type ApiErrorBody = {
   errorCode?: string;
 };
 
+/** Personas distintas que una cuenta puede contactar por día (evita que copien todos los celulares). */
+export const MAX_CONTACTS_PER_DAY = 30;
+
+/** POST /posts/:id/contact y /profiles/:id/contact. */
+export type ContactResponse = {
+  /** E.164 */
+  whatsappPhone: string;
+};
+
 // ---------- Paginación (query params: ?page=1&pageSize=20&q=texto) ----------
 
+export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 

@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
+import type { UserRole, UserStatus } from '@jobs/contracts';
+import { and, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { DB, type Database, type Tx } from '../../shared/database/database.module.js';
 import { media } from '../media/media.schema.js';
+import { posts } from '../posts/posts.schema.js';
 import { passwordResetTokens, users } from './identity.schema.js';
 
 type Executor = Database | Tx;
@@ -78,6 +80,62 @@ export class IdentityRepository {
       .update(users)
       .set({ passwordHash, failedLoginAttempts: 0, lockedUntil: null })
       .where(eq(users.id, userId));
+  }
+
+  // ---------- Panel admin ----------
+
+  /** Página de usuarios, los más nuevos primero. `q` y `phone` ya vienen como patrón ILIKE. */
+  async listUsers(f: { status?: UserStatus; role?: UserRole; q?: string; phone?: string }, page: { limit: number; offset: number }) {
+    const where = and(
+      f.status ? eq(users.status, f.status) : undefined,
+      f.role ? eq(users.role, f.role) : undefined,
+      f.q
+        ? or(
+            ilike(sql`${users.firstName} || ' ' || ${users.lastName}`, f.q),
+            ilike(users.email, f.q),
+            f.phone ? ilike(users.phone, f.phone) : undefined,
+          )
+        : undefined,
+    );
+    const [rows, [{ total }]] = await Promise.all([
+      this.db
+        .select({
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          phone: users.phone,
+          email: users.email,
+          role: users.role,
+          status: users.status,
+          createdAt: users.createdAt,
+          lastLoginAt: users.lastLoginAt,
+        })
+        .from(users)
+        .where(where)
+        .orderBy(desc(users.createdAt), desc(users.id))
+        .limit(page.limit)
+        .offset(page.offset),
+      this.db.select({ total: count() }).from(users).where(where),
+    ]);
+    return { rows, total };
+  }
+
+  async countPostsByAuthor(userIds: number[]): Promise<Map<number, number>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ authorId: posts.authorId, total: count() })
+      .from(posts)
+      .where(inArray(posts.authorId, userIds))
+      .groupBy(posts.authorId);
+    return new Map(rows.map((r) => [r.authorId, r.total]));
+  }
+
+  async setUserStatus(userId: number, status: UserStatus, tx: Executor = this.db): Promise<void> {
+    await tx.update(users).set({ status }).where(eq(users.id, userId));
+  }
+
+  async setUserRole(userId: number, role: UserRole, tx: Executor = this.db): Promise<void> {
+    await tx.update(users).set({ role }).where(eq(users.id, userId));
   }
 
   // ---------- Enlaces para cambiar la contraseña ----------

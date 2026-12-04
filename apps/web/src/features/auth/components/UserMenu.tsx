@@ -14,7 +14,7 @@ import CampaignIcon from '@mui/icons-material/Campaign';
 import LogoutIcon from '@mui/icons-material/Logout';
 import PersonIcon from '@mui/icons-material/Person';
 import VisibilityIcon from '@mui/icons-material/Visibility';
-import type { SessionUser } from '@jobs/contracts';
+import { isStaff, type SessionUser } from '@jobs/contracts';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
 import { initials } from '@/lib/person';
@@ -77,7 +77,7 @@ export default function UserMenu({ user }: { user: SessionUser }) {
           </ListItemIcon>
           Mis avisos
         </MenuItem>
-        {user.role === 'ADMIN' && (
+        {isStaff(user.role) && (
           <MenuItem component={Link} href={routes.admin.home} onClick={close}>
             <ListItemIcon>
               <AdminPanelSettingsIcon fontSize="small" />

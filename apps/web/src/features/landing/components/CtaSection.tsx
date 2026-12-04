@@ -38,7 +38,7 @@ export default function CtaSection() {
               size="large"
               sx={{ color: brand.asphalt, borderColor: brand.asphalt, '&:hover': { borderColor: brand.asphalt, bgcolor: 'rgba(0,0,0,0.06)' } }}
             >
-              Ver avisos publicados
+              Ver trabajos publicados
             </Button>
           </Stack>
         </Container>

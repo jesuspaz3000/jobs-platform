@@ -1,9 +1,12 @@
 import type {
+  ContactResponse,
   AdminPostListQuery,
   AdminPostListResponse,
   AdminPostStatusInput,
   MyPostStatusInput,
   PostInput,
+  PostInterestInput,
+  PostInterestRow,
   PostResponse,
 } from '@jobs/contracts';
 import { http } from '@/lib/http';
@@ -18,6 +21,12 @@ export const postsApi = {
   setStatus: (id: number, status: MyPostStatusInput['status']) => http.patch<PostResponse>(`/me/posts/${id}/status`, { status }),
   renew: (id: number) => http.post<PostResponse>(`/me/posts/${id}/renew`),
   remove: (id: number) => http.delete<void>(`/me/posts/${id}`),
+  /** WhatsApp del autor (con sesión). */
+  contact: (id: number) => http.post<ContactResponse>(`/posts/${id}/contact`),
+  addInterest: (id: number, input: PostInterestInput) => http.post<void>(`/posts/${id}/interest`, input),
+  withdrawInterest: (id: number) => http.delete<void>(`/posts/${id}/interest`),
+  interests: (id: number) => http.get<PostInterestRow[]>(`/me/posts/${id}/interests`),
+  markInterestsSeen: (id: number) => http.post<void>(`/me/posts/${id}/interests/seen`),
   uploadPhoto,
 };
 

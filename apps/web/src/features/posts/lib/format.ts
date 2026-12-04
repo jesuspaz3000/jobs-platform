@@ -1,5 +1,5 @@
 import { APP_NAME } from '@/config/site';
-import { POST_DURATIONS, type PostDuration, type PostSummary } from '@jobs/contracts';
+import { POST_DURATIONS, type PostDuration, type PostOwnerStats, type PostSummary } from '@jobs/contracts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LIMA = 'America/Lima';
@@ -44,8 +44,17 @@ export const durationLabel = (duration: PostDuration | null) => (duration ? POST
 export const placeLabel = (post: Pick<PostSummary, 'districtName' | 'provinceName'>) =>
   post.districtName === post.provinceName ? post.districtName : `${post.districtName}, ${post.provinceName}`;
 
-/** Link de WhatsApp con un mensaje ya escrito que menciona el aviso. */
-export function postWhatsappLink(phone: string, title: string): string {
-  const text = `Hola, vi tu aviso “${title}” en ${APP_NAME} y quisiera más información.`;
-  return `https://wa.me/${phone.replace('+', '')}?text=${encodeURIComponent(text)}`;
+/** Mensaje de WhatsApp ya escrito que menciona el aviso. */
+export const postWhatsappText = (title: string) => `Hola, vi tu aviso “${title}” en ${APP_NAME} y quisiera más información.`;
+
+/** "3 personas pidieron tu WhatsApp · 2 interesados." */
+export function contactsLabel({ contacts, interests }: PostOwnerStats): string {
+  const parts = [
+    contacts > 0 && (contacts === 1 ? '1 persona pidió tu WhatsApp' : `${contacts} personas pidieron tu WhatsApp`),
+    interests > 0 && (interests === 1 ? '1 interesado' : `${interests} interesados`),
+  ].filter(Boolean);
+  return parts.length ? `${parts.join(' · ')}.` : 'Todavía nadie te contactó.';
 }
+
+/** Parece traer un celular: "987654321", "+51 987 654 321", "987-654-321". */
+export const mentionsPhone = (text: string) => /(?<!\d)(?:\+?51[\s.-]*)?9(?:[\s.-]?\d){8}(?!\d)/.test(text);

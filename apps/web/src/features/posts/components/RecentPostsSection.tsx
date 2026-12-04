@@ -21,7 +21,7 @@ const LIMIT = 6;
 export default async function RecentPostsSection() {
   const region = parseRegionCookie((await cookies()).get(REGION_COOKIE)?.value);
   const province = region?.provinceCode;
-  const data = await getPosts({ province, pageSize: LIMIT }).catch(() => null);
+  const data = await getPosts({ type: 'HIRING', province, pageSize: LIMIT }).catch(() => null);
   if (!data) return null;
 
   return (
@@ -31,7 +31,7 @@ export default async function RecentPostsSection() {
           <SectionHeading
             eyebrow={region ? `${region.provinceName} · ${region.departmentName}` : 'Avisos'}
             title={region ? `Avisos recientes en ${region.provinceName}` : 'Avisos recientes'}
-            subtitle="Lo último que se publicó: personal que se necesita y maestros disponibles."
+            subtitle="Lo último que se publicó: personal que se necesita en obra."
           />
           {data.total > 0 && (
             <Button component={Link} href={postsHref({ province })} variant="outlined" color="secondary" endIcon={<ArrowForwardIcon />} sx={{ flexShrink: 0 }}>

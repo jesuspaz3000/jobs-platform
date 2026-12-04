@@ -17,8 +17,11 @@ import Typography from '@mui/material/Typography';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EngineeringIcon from '@mui/icons-material/Engineering';
+import ContactPageIcon from '@mui/icons-material/ContactPage';
 import PersonSearchIcon from '@mui/icons-material/PersonSearch';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
+  type ContactMode,
   MAX_POST_IMAGES,
   MAX_POST_TRADES,
   type MediaResponse,
@@ -41,7 +44,7 @@ import { useAuthStore } from '@/features/auth';
 import { useRegionDistricts } from '@/features/region';
 import { ApiError } from '@/lib/http';
 import { postsApi } from '../api/posts.api';
-import { limaDay } from '../lib/format';
+import { limaDay, mentionsPhone } from '../lib/format';
 import PayFields, { type ContractMode } from './PayFields';
 
 type Values = {
@@ -57,12 +60,55 @@ type Values = {
   contractMode: ContractMode;
   startDate: string;
   duration: PostDuration | '';
+  contactMode: ContactMode;
 };
 
 const TYPE_OPTIONS: { type: PostType; icon: React.ReactNode; title: string; text: string }[] = [
   { type: 'HIRING', icon: <PersonSearchIcon />, title: 'Necesito personal', text: 'Busco albañiles, maestros, técnicos o un profesional para mi obra.' },
   { type: 'AVAILABLE', icon: <EngineeringIcon />, title: 'Estoy disponible', text: 'Ofrezco mi trabajo: aviso que estoy libre para nuevas obras.' },
 ];
+
+const CONTACT_OPTIONS: { mode: ContactMode; icon: React.ReactNode; title: string; text: string }[] = [
+  { mode: 'WHATSAPP', icon: <WhatsAppIcon />, title: 'Por WhatsApp', text: 'Quien ingrese con su cuenta ve tu número y te escribe directo.' },
+  {
+    mode: 'INTEREST',
+    icon: <ContactPageIcon />,
+    title: 'Que me dejen sus datos',
+    text: 'Tu número no se muestra. Ves quién está interesado y tú escribes a quien te convenza.',
+  },
+];
+
+/** Opción grande para elegir con un toque. */
+function Option({ active, icon, title, text, onClick }: { active: boolean; icon: React.ReactNode; title: string; text: string; onClick: () => void }) {
+  return (
+    <ButtonBase
+      onClick={onClick}
+      aria-pressed={active}
+      sx={{
+        position: 'relative',
+        p: 2,
+        gap: 1.5,
+        justifyContent: 'flex-start',
+        alignItems: 'flex-start',
+        textAlign: 'left',
+        borderRadius: 2,
+        border: 2,
+        borderColor: active ? 'primary.main' : 'divider',
+        bgcolor: active ? 'action.selected' : 'transparent',
+        '&.Mui-focusVisible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
+      }}
+    >
+      <Box sx={{ color: active ? 'warning.main' : 'text.secondary', display: 'flex', '& svg': { fontSize: 32 } }}>{icon}</Box>
+      <Box>
+        <Typography sx={{ fontWeight: 700 }}>{title}</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {text}
+        </Typography>
+      </Box>
+      {active && <CheckCircleIcon sx={{ position: 'absolute', top: 8, right: 8, fontSize: 20, color: 'primary.main' }} />}
+    </ButtonBase>
+  );
+}
 
 const DESCRIPTION_HINT: Record<PostType, string> = {
   HIRING: 'Ej.: Casa de 2 pisos, falta tarrajeo y contrapiso. Se trabaja de lunes a sábado de 7 a 5. Pago semanal.',
@@ -71,7 +117,7 @@ const DESCRIPTION_HINT: Record<PostType, string> = {
 
 const tradeName = (slug: TradeSlug) => TRADES.find((t) => t.slug === slug)?.name.split(' (')[0] ?? '';
 
-function initialValues(post: PostResponse | undefined, type: PostType | undefined, districtUbigeo: string | null): Values {
+function initialValues(post: PostResponse | undefined, type: PostType | undefined, districtUbigeo: string | null, contactMode: ContactMode): Values {
   if (post) {
     return {
       type: post.type,
@@ -86,6 +132,7 @@ function initialValues(post: PostResponse | undefined, type: PostType | undefine
       contractMode: post.payPeriod === 'CONTRACT' && post.payAmount === null ? 'QUOTE' : 'ESTIMATE',
       startDate: post.startDate ?? '',
       duration: post.duration ?? '',
+      contactMode: post.contactMode,
     };
   }
   return {
@@ -101,6 +148,7 @@ function initialValues(post: PostResponse | undefined, type: PostType | undefine
     contractMode: 'QUOTE',
     startDate: '',
     duration: '',
+    contactMode,
   };
 }
 
@@ -145,14 +193,16 @@ type Props = {
   post?: PostResponse;
   /** Tipo elegido desde el link (?type=HIRING). */
   initialType?: PostType;
+  /** Aviso nuevo: según si muestra su WhatsApp en su perfil. */
+  initialContactMode?: ContactMode;
 };
 
 /** Publicar o editar un aviso en una sola página, por partes numeradas. Pensado para el celular. */
-export default function PostForm({ post, initialType }: Props) {
+export default function PostForm({ post, initialType, initialContactMode = 'WHATSAPP' }: Props) {
   const router = useRouter();
   const userDistrict = useAuthStore((s) => s.user?.districtUbigeo ?? null);
   const { items: districts } = useRegionDistricts();
-  const [values, setValues] = useState<Values>(() => initialValues(post, initialType, userDistrict));
+  const [values, setValues] = useState<Values>(() => initialValues(post, initialType, userDistrict, initialContactMode));
   const [images, setImages] = useState<MediaResponse[]>(post?.images ?? []);
   const [uploading, setUploading] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -205,6 +255,7 @@ export default function PostForm({ post, initialType }: Props) {
           : toNumber(values.payAmount),
       startDate: values.startDate || null,
       duration: values.duration || null,
+      contactMode: values.contactMode,
       imageIds: images.map((m) => m.id),
     });
     if (!parsed.success) {
@@ -232,38 +283,16 @@ export default function PostForm({ post, initialType }: Props) {
       <Stack spacing={2.5}>
         <Section step={1} title="¿Qué quieres publicar?">
           <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
-            {TYPE_OPTIONS.map((option) => {
-              const active = values.type === option.type;
-              return (
-                <ButtonBase
-                  key={option.type}
-                  onClick={() => set('type', option.type)}
-                  aria-pressed={active}
-                  sx={{
-                    position: 'relative',
-                    p: 2,
-                    gap: 1.5,
-                    justifyContent: 'flex-start',
-                    alignItems: 'flex-start',
-                    textAlign: 'left',
-                    borderRadius: 2,
-                    border: 2,
-                    borderColor: active ? 'primary.main' : 'divider',
-                    bgcolor: active ? 'action.selected' : 'transparent',
-                    '&.Mui-focusVisible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
-                  }}
-                >
-                  <Box sx={{ color: active ? 'warning.main' : 'text.secondary', display: 'flex', '& svg': { fontSize: 32 } }}>{option.icon}</Box>
-                  <Box>
-                    <Typography sx={{ fontWeight: 700 }}>{option.title}</Typography>
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      {option.text}
-                    </Typography>
-                  </Box>
-                  {active && <CheckCircleIcon sx={{ position: 'absolute', top: 8, right: 8, fontSize: 20, color: 'primary.main' }} />}
-                </ButtonBase>
-              );
-            })}
+            {TYPE_OPTIONS.map((option) => (
+              <Option
+                key={option.type}
+                active={values.type === option.type}
+                icon={option.icon}
+                title={option.title}
+                text={option.text}
+                onClick={() => set('type', option.type)}
+              />
+            ))}
           </Box>
         </Section>
 
@@ -352,6 +381,13 @@ export default function PostForm({ post, initialType }: Props) {
               helperText={errors.description ?? `${values.description.length}/2000`}
               slotProps={{ htmlInput: { maxLength: 2000 } }}
             />
+            {(mentionsPhone(values.description) || mentionsPhone(values.title)) && (
+              <Alert severity="warning">
+                {values.contactMode === 'WHATSAPP'
+                  ? 'No hace falta poner tu número: el botón de WhatsApp ya lo muestra a quienes ingresan. Si lo pones aquí, lo verá cualquiera.'
+                  : 'Elegiste no mostrar tu número, pero si lo pones aquí lo verá cualquiera.'}
+              </Alert>
+            )}
           </Stack>
         </Section>
 
@@ -442,8 +478,23 @@ export default function PostForm({ post, initialType }: Props) {
           />
         </Section>
 
+        <Section step={8} title="¿Cómo quieres que te contacten?">
+          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
+            {CONTACT_OPTIONS.map((option) => (
+              <Option
+                key={option.mode}
+                active={values.contactMode === option.mode}
+                icon={option.icon}
+                title={option.title}
+                text={option.text}
+                onClick={() => set('contactMode', option.mode)}
+              />
+            ))}
+          </Box>
+        </Section>
+
         <Alert severity="info">
-          Te escribirán por WhatsApp a tu celular de la cuenta. El aviso dura 30 días; después lo renuevas con un toque.
+          El aviso dura 30 días; después lo renuevas con un toque.
         </Alert>
 
         {error && <Alert severity="error">{error}</Alert>}

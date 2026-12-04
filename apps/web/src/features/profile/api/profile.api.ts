@@ -1,4 +1,5 @@
 import type {
+  ContactResponse,
   MyProfileResponse,
   PortfolioItemInput,
   SetProfileTradesInput,
@@ -10,6 +11,8 @@ import { uploadPhoto } from '@/lib/images/upload-photo';
 // Perfil de trabajo del usuario con sesión. Cada operación devuelve el perfil completo.
 export const profileApi = {
   get: () => http.get<MyProfileResponse>('/me/profile'),
+  /** WhatsApp de un perfil público (con sesión). */
+  contact: (userId: number) => http.post<ContactResponse>(`/profiles/${userId}/contact`),
   update: (input: UpdateProfileInput) => http.patch<MyProfileResponse>('/me/profile', input),
   setTrades: (input: SetProfileTradesInput) => http.put<MyProfileResponse>('/me/profile/trades', input),
   addWork: (input: PortfolioItemInput) => http.post<MyProfileResponse>('/me/portfolio', input),

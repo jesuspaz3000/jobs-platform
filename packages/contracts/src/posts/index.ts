@@ -8,7 +8,7 @@ import type { TradeSlug } from '../trades/index.js';
 // Avisos (publicaciones). Dos grandes tipos:
 //  - HIRING:    "Se necesita": un cliente, maestro o contratista busca personal o un profesional.
 //  - AVAILABLE: "Disponible": un trabajador o profesional ofrece sus servicios.
-// El contacto es por WhatsApp con el celular de la cuenta: quien publica un aviso quiere que le escriban.
+// El celular nunca viaja con el aviso: se pide con sesión, o los interesados dejan sus datos (CONTACT_MODES).
 
 export const POST_TYPES = {
   HIRING: 'Se necesita',
@@ -72,6 +72,13 @@ export const POST_DURATIONS = {
 export type PostDuration = keyof typeof POST_DURATIONS;
 const POST_DURATION_KEYS = Object.keys(POST_DURATIONS) as [PostDuration, ...PostDuration[]];
 
+/** Cómo lo contactan: ven su WhatsApp (con sesión) o los interesados dejan sus datos y él o ella escribe. */
+export const CONTACT_MODES = {
+  WHATSAPP: 'Por WhatsApp',
+  INTEREST: 'Que me dejen sus datos',
+} as const;
+export type ContactMode = keyof typeof CONTACT_MODES;
+
 /** Máximo de fotos por aviso (lo que se quiere construir, avance de obra, trabajos anteriores). */
 export const MAX_POST_IMAGES = 6;
 export const MAX_POST_TRADES = 3;
@@ -129,6 +136,7 @@ export const postInputSchema = z
     payPeriod: z.enum(PAY_PERIOD_KEYS, 'Elige cómo se paga'),
     startDate: z.iso.date('Fecha inválida').nullable().default(null),
     duration: z.enum(POST_DURATION_KEYS, 'Duración inválida').nullable().default(null),
+    contactMode: z.enum(['WHATSAPP', 'INTEREST'], 'Elige cómo quieres que te contacten'),
     imageIds: z
       .array(mediaIdSchema)
       .max(MAX_POST_IMAGES, `Máximo ${MAX_POST_IMAGES} fotos`)
@@ -149,6 +157,10 @@ export const postInputSchema = z
 export type PostInput = z.output<typeof postInputSchema>;
 
 export const postIdSchema = z.coerce.number().int().positive();
+
+/** POST /posts/:id/interest */
+export const postInterestSchema = z.object({ message: optionalText(300) });
+export type PostInterestInput = z.output<typeof postInterestSchema>;
 
 /** PATCH /me/posts/:id/status: el autor pausa, reactiva o marca como cubierto. */
 export const myPostStatusSchema = z.object({ status: z.enum(['ACTIVE', 'PAUSED', 'CLOSED'], 'Estado inválido') });
@@ -222,13 +234,35 @@ export type PostResponse = PostSummary & {
   districtUbigeo: string;
   locationReference: string | null;
   images: MediaResponse[];
-  /** E.164 del autor para el botón de WhatsApp (null si el aviso ya no está activo). */
-  whatsappPhone: string | null;
+  contactMode: ContactMode;
+  /** Activo y vigente: recibe contactos. */
+  canContact: boolean;
+  /** Quien mira ya marcó "Me interesa". */
+  myInterest: boolean;
+  /** Solo para su autor. */
+  stats: PostOwnerStats | null;
   status: PostStatus;
   expiresAt: string;
   /** Activo pero pasó su fecha: no se ve en el listado hasta renovarlo. */
   isExpired: boolean;
   updatedAt: string;
+};
+
+export type PostOwnerStats = {
+  /** Personas que pidieron su WhatsApp desde este aviso. */
+  contacts: number;
+  interests: number;
+  newInterests: number;
+};
+
+/** Interesado en un aviso (solo lo ve su autor). */
+export type PostInterestRow = {
+  user: PostAuthor;
+  /** E.164: aceptó compartirlo al marcar "Me interesa". */
+  phone: string;
+  message: string | null;
+  isNew: boolean;
+  createdAt: string;
 };
 
 export type PostListResponse = Paginated<PostSummary>;

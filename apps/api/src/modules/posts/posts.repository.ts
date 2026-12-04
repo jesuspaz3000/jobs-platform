@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PayPeriod, PostDuration, PostStatus, PostType, TradeSlug } from '@jobs/contracts';
+import type { ContactMode, PayPeriod, PostDuration, PostStatus, PostType, TradeSlug } from '@jobs/contracts';
 import { and, asc, count, desc, eq, gt, ilike, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { DB, type Database, type Tx } from '../../shared/database/database.module.js';
@@ -22,6 +22,7 @@ export type PostValues = {
   payPeriod: PayPeriod;
   startDate: string | null;
   duration: PostDuration | null;
+  contactMode: ContactMode;
 };
 
 export type PostFilters = {
@@ -56,6 +57,7 @@ const rowColumns = {
   payPeriod: posts.payPeriod,
   startDate: posts.startDate,
   duration: posts.duration,
+  contactMode: posts.contactMode,
   status: posts.status,
   expiresAt: posts.expiresAt,
   isExpired: sql<boolean>`coalesce(${posts.expiresAt} <= now(), false)`,

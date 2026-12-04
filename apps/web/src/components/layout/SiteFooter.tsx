@@ -12,11 +12,10 @@ import { brand } from '@/theme/palette';
 
 const LINKS = [
   {
-    title: 'Avisos',
+    title: 'Explorar',
     items: [
-      { label: 'Ver todos los avisos', href: routes.posts },
-      { label: 'Se necesita personal', href: `${routes.posts}?type=HIRING` },
-      { label: 'Trabajadores disponibles', href: `${routes.posts}?type=AVAILABLE` },
+      { label: 'Se necesita personal', href: routes.posts },
+      { label: 'Trabajadores disponibles', href: routes.workers },
     ],
   },
   {
@@ -60,7 +59,7 @@ export default function SiteFooter() {
         </Grid>
         <Typography variant="caption" component="p" sx={{ mt: 5, color: 'grey.500' }}>
           {/* Sin new Date(): con cacheComponents la página es estática y el año quedaría congelado. */}
-          © {APP_NAME}. Hecho en el Perú.
+          © {APP_NAME}. Hecho en el Perú por Jesus Paz Llave.
         </Typography>
       </Container>
     </Box>

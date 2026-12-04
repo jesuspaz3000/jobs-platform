@@ -31,7 +31,12 @@ export const components: ThemeOptions['components'] = {
   MuiButton: {
     defaultProps: { disableElevation: true },
     styleOverrides: {
-      root: { borderRadius: 6, paddingInline: 18 },
+      root: {
+        borderRadius: 6,
+        paddingInline: 18,
+        // Al deshabilitarse cambia de golpe: animar fondo y texto a la vez parpadea (a medio camino se confunden).
+        '&.Mui-disabled': { transition: 'none' },
+      },
       sizeLarge: { paddingBlock: 12, paddingInline: 26, fontSize: '1rem' },
     },
   },

@@ -3,7 +3,6 @@
 import Alert from '@mui/material/Alert';
 import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import ConstructionIcon from '@mui/icons-material/Construction';
@@ -13,18 +12,14 @@ import PaymentsIcon from '@mui/icons-material/Payments';
 import PlaceIcon from '@mui/icons-material/Place';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import ShieldIcon from '@mui/icons-material/Shield';
-import WhatsAppIcon from '@mui/icons-material/WhatsApp';
-import { payLabel, POST_TYPES, type PostAuthor, type PostResponse } from '@jobs/contracts';
-import ShareButton from '@/components/ui/ShareButton';
+import { payLabel, type PostAuthor, type PostResponse } from '@jobs/contracts';
 import TextLink from '@/components/ui/TextLink';
 import { routes } from '@/config/routes';
 import { mediaSrc } from '@/lib/media';
 import { initials } from '@/lib/person';
-import { durationLabel, placeLabel, postWhatsappLink, startLabel } from '../lib/format';
+import { durationLabel, placeLabel, startLabel } from '../lib/format';
 
 // Partes del detalle de un aviso: las usan la página del aviso y el panel derecho del listado.
-
-const WHATSAPP_GREEN = '#25D366';
 
 function Fact({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
@@ -78,42 +73,6 @@ export function PostFacts({ post, columns = 2 }: { post: PostResponse; columns?:
         </Fact>
       )}
     </Box>
-  );
-}
-
-/** WhatsApp (con el mensaje ya escrito) y compartir. */
-export function PostContact({ post, direction = 'column' }: { post: PostResponse; direction?: 'row' | 'column' }) {
-  const shareText = `${POST_TYPES[post.type]}: ${post.title} · ${placeLabel(post)} · ${payLabel(post)}`;
-  return (
-    <Stack direction={{ xs: 'column', sm: direction }} spacing={1.5}>
-      {post.whatsappPhone ? (
-        <Button
-          component="a"
-          href={postWhatsappLink(post.whatsappPhone, post.title)}
-          target="_blank"
-          rel="noopener noreferrer"
-          size="large"
-          variant="contained"
-          startIcon={<WhatsAppIcon />}
-          sx={{ bgcolor: WHATSAPP_GREEN, color: '#08260f', '&:hover': { bgcolor: '#1ebe5a' }, flexGrow: direction === 'row' ? 1 : 0 }}
-        >
-          Escribir por WhatsApp
-        </Button>
-      ) : (
-        <Typography variant="body2" sx={{ color: 'text.secondary', alignSelf: 'center' }}>
-          Este aviso ya no recibe mensajes.
-        </Typography>
-      )}
-      <ShareButton
-        title={post.title}
-        text={shareText}
-        path={routes.post(post.id)}
-        label="Compartir"
-        variant="outlined"
-        color="secondary"
-        size="large"
-      />
-    </Stack>
   );
 }
 

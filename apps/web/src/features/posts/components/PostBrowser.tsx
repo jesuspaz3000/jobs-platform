@@ -111,7 +111,11 @@ export default function PostBrowser({ posts, filters, page, totalPages, initial 
         {error ? (
           <Typography sx={{ p: 4, color: 'text.secondary' }}>{error}</Typography>
         ) : selected ? (
-          <PostPanel post={selected} />
+          <PostPanel
+            post={selected}
+            // Guardado en la copia: al volver a elegir este aviso sigue como lo dejó.
+            onInterestChange={(myInterest) => setDetails((prev) => ({ ...prev, [selected.id]: { ...selected, myInterest } }))}
+          />
         ) : selectedId ? (
           <PostPanelSkeleton />
         ) : (

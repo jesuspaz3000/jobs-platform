@@ -1,6 +1,5 @@
+import { escapeHtml } from '../../../shared/mail/escape-html.js';
 import type { MailMessage } from '../../../shared/mail/mailer.js';
-
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function passwordResetMail(to: string, firstName: string, link: string, minutes: number): MailMessage {
   const intro = 'Recibimos un pedido para cambiar la contraseña de tu cuenta de ChambaPro.';

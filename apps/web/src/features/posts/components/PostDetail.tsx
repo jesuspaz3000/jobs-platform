@@ -17,10 +17,11 @@ import { routes } from '@/config/routes';
 import { publishedLabel } from '../lib/format';
 import { ownerStatus } from '../lib/status';
 import PostPhotos from './PostPhotos';
-import { PostAuthorBox, PostContact, PostFacts, SafetyTip } from './PostSections';
+import PostContact from './PostContact';
+import { PostAuthorBox, PostFacts, SafetyTip } from './PostSections';
 import PostTypeChip from './PostTypeChip';
 
-/** Página del aviso: fotos, condiciones, contacto por WhatsApp y quién lo publicó. */
+/** Página del aviso: fotos, condiciones, contacto y quién lo publicó. */
 export default function PostDetail({ post, isOwner }: { post: PostResponse; isOwner: boolean }) {
   const justPublished = useSearchParams().get('published') === '1';
   const status = ownerStatus(post);

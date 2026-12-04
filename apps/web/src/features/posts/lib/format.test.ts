@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiryLabel, placeLabel, publishedLabel, startLabel } from './format';
+import { contactsLabel, expiryLabel, mentionsPhone, placeLabel, publishedLabel, startLabel } from './format';
 
 // 28 nov 2026, 10:00 en Lima (UTC-5).
 const now = new Date('2026-11-28T15:00:00Z');
@@ -27,5 +27,17 @@ describe('fechas de avisos (hora de Lima)', () => {
   it('lugar sin repetir el nombre de la capital', () => {
     expect(placeLabel({ districtName: 'Camaná', provinceName: 'Camaná' })).toBe('Camaná');
     expect(placeLabel({ districtName: 'Quilca', provinceName: 'Camaná' })).toBe('Quilca, Camaná');
+  });
+});
+
+describe('contacto', () => {
+  it('detecta celulares escritos en el texto, no montos ni fechas', () => {
+    for (const text of ['llama al 987654321', '+51 987 654 321', '987-654-321.', 'wsp:51987654321']) expect(mentionsPhone(text)).toBe(true);
+    for (const text of ['S/ 1500 por semana', '9 de enero de 2026', 'DNI 12345678', 'casa de 120 m2']) expect(mentionsPhone(text)).toBe(false);
+  });
+
+  it('resume los contactos para el autor', () => {
+    expect(contactsLabel({ contacts: 0, interests: 0, newInterests: 0 })).toBe('Todavía nadie te contactó.');
+    expect(contactsLabel({ contacts: 1, interests: 2, newInterests: 1 })).toBe('1 persona pidió tu WhatsApp · 2 interesados.');
   });
 });

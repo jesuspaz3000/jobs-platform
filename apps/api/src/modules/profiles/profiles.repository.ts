@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { TradeSlug } from '@jobs/contracts';
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { PayPeriod, TradeSlug } from '@jobs/contracts';
+import { and, asc, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { DB, type Database, type Tx } from '../../shared/database/database.module.js';
 import { users } from '../identity/identity.schema.js';
 import { districts, provinces } from '../locations/locations.schema.js';
 import { media } from '../media/media.schema.js';
+import { posts } from '../posts/posts.schema.js';
 import { trades, userTrades } from '../trades/trades.schema.js';
 import { portfolioImages, portfolioItems } from './profiles.schema.js';
 
@@ -46,6 +47,7 @@ export class ProfilesRepository {
         avatarHeight: media.height,
         provinceName: provinces.name,
         status: users.status,
+        lastLoginAt: users.lastLoginAt,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -55,6 +57,18 @@ export class ProfilesRepository {
       .where(eq(users.id, userId))
       .limit(1);
     return row;
+  }
+
+  /** Su aviso "Disponible" vigente más reciente. */
+  async findAd(userId: number) {
+    const [row] = await this.db
+      .select({ id: posts.id, title: posts.title, payAmount: sql<string | null>`${posts.payAmount}`, payPeriod: posts.payPeriod })
+      .from(posts)
+      .where(and(eq(posts.authorId, userId), eq(posts.type, 'AVAILABLE'), eq(posts.status, 'ACTIVE'), gt(posts.expiresAt, sql`now()`)))
+      .orderBy(desc(posts.createdAt), desc(posts.id))
+      .limit(1);
+    if (!row) return null;
+    return { ...row, payAmount: row.payAmount === null ? null : Number(row.payAmount), payPeriod: row.payPeriod as PayPeriod };
   }
 
   async updateUser(userId: number, values: Partial<typeof users.$inferInsert>, tx: Executor = this.db): Promise<void> {

@@ -14,10 +14,10 @@ import type { AuthContext } from '../../shared/http/request-context.js';
 import { Roles } from '../../shared/http/roles.decorator.js';
 import { PostsService } from './posts.service.js';
 
-// Moderación de avisos (solo administradores; a los demás la ruta les responde 404).
+// Moderación de avisos (moderadores y administradores; a los demás la ruta les responde 404).
 @ApiTags('admin')
 @ApiCookieAuth()
-@Roles('ADMIN')
+@Roles('ADMIN', 'MODERATOR')
 @Controller('admin/posts')
 export class AdminPostsController {
   constructor(private readonly posts: PostsService) {}

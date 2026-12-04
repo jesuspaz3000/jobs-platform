@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { ForgotPasswordInput, ResetPasswordInput } from '@jobs/contracts';
+import type { ForgotPasswordInput, PasswordLinkResponse, ResetPasswordInput } from '@jobs/contracts';
 import type { Env } from '../../../config/env.schema.js';
+import type { Tx } from '../../../shared/database/database.module.js';
 import { Mailer } from '../../../shared/mail/mailer.js';
 import { IdentityRepository } from '../identity.repository.js';
 import { parseLoginIdentifier } from './login-identifier.js';
@@ -11,6 +12,8 @@ import { generateToken, hashToken } from './session-token.js';
 import { SessionsService } from './sessions.service.js';
 
 const TOKEN_TTL_MINUTES = 30;
+/** El que genera un administrador dura más: se envía por WhatsApp y la persona puede tardar en verlo. */
+const ADMIN_TOKEN_TTL_MINUTES = 120;
 /** Correos por cuenta y por hora: nadie puede llenar el buzón de otra persona. */
 const MAX_REQUESTS_PER_HOUR = 3;
 const INVALID_TOKEN = 'Este enlace ya venció o ya se usó. Pide uno nuevo.';
@@ -65,10 +68,23 @@ export class PasswordResetService {
     });
     if (!created) return;
 
+    await this.mailer.send(passwordResetMail(user.email, user.firstName, this.linkFor(token), TOKEN_TTL_MINUTES));
+  }
+
+  private linkFor(token: string): string {
     const link = new URL('/reset-password', this.config.get('WEB_ORIGIN', { infer: true }));
     // En el # y no en ?token=: el navegador no lo envía al servidor (no queda en logs ni en Referer).
     link.hash = `token=${token}`;
-    await this.mailer.send(passwordResetMail(user.email, user.firstName, link.toString(), TOKEN_TTL_MINUTES));
+    return link.toString();
+  }
+
+  /** Enlace que genera un administrador; anula los anteriores. Los permisos los revisa AdminUsersService. */
+  async createAdminLink(userId: number, tx: Tx): Promise<PasswordLinkResponse> {
+    const token = generateToken();
+    const expiresAt = new Date(Date.now() + ADMIN_TOKEN_TTL_MINUTES * 60_000);
+    await this.repo.invalidateResetTokens(userId, tx);
+    await this.repo.insertResetToken({ userId, tokenHash: hashToken(token), expiresAt }, tx);
+    return { url: this.linkFor(token), expiresAt: expiresAt.toISOString() };
   }
 
   /** Cambia la contraseña, quita el bloqueo por intentos y cierra todas las sesiones abiertas. */

@@ -19,15 +19,16 @@ import EditIcon from '@mui/icons-material/Edit';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import HandymanIcon from '@mui/icons-material/Handyman';
 import PlaceIcon from '@mui/icons-material/Place';
-import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
   experienceLabel,
   MAX_PORTFOLIO_ITEMS,
+  payLabel,
   type MyProfileResponse,
   type PortfolioItemResponse,
   profileCompletion,
   type PublicProfileResponse,
 } from '@jobs/contracts';
+import WhatsAppButton from '@/components/contact/WhatsAppButton';
 import HazardStripe from '@/components/ui/HazardStripe';
 import ShareButton from '@/components/ui/ShareButton';
 import TextLink from '@/components/ui/TextLink';
@@ -36,6 +37,7 @@ import { routes } from '@/config/routes';
 import { APP_NAME } from '@/config/site';
 import { initials } from '@/lib/person';
 import { mediaSrc } from '@/lib/media';
+import { profileApi } from '../../api/profile.api';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import DeleteWorkDialog from '../DeleteWorkDialog';
 import EditSectionDialog from '../EditSectionDialog';
@@ -44,14 +46,6 @@ import SkillsStep from '../steps/SkillsStep';
 import TradesStep from '../steps/TradesStep';
 import WorkDialog from '../WorkDialog';
 import WorkGallery from './WorkGallery';
-
-const WHATSAPP_GREEN = '#25D366';
-
-function whatsappLink(profile: PublicProfileResponse): string | null {
-  if (!profile.whatsappPhone) return null;
-  const text = `Hola ${profile.firstName}, vi tu perfil en ${APP_NAME} y quisiera consultarte por un trabajo.`;
-  return `https://wa.me/${profile.whatsappPhone.replace('+', '')}?text=${encodeURIComponent(text)}`;
-}
 
 /** "noviembre de 2026" (hora de Lima: igual en el servidor y en el navegador). */
 const monthYear = (iso: string) => new Date(iso).toLocaleDateString('es-PE', { month: 'long', year: 'numeric', timeZone: 'America/Lima' });
@@ -67,7 +61,7 @@ const toPublic = (base: PublicProfileResponse, mine: MyProfileResponse): PublicP
   districtName: mine.districtName,
   isAvailable: mine.isAvailable,
   hasOwnTools: mine.hasOwnTools,
-  whatsappPhone: mine.showWhatsapp ? mine.phone : null,
+  hasWhatsapp: mine.showWhatsapp,
   skills: mine.skills,
   trades: mine.trades,
   portfolio: mine.portfolio,
@@ -220,7 +214,6 @@ function EmptyHint({ children }: { children: React.ReactNode }) {
 
 function ProfileBody({ profile, edit }: { profile: PublicProfileResponse; edit?: EditActions }) {
   const fullName = `${profile.firstName} ${profile.lastName}`;
-  const whatsapp = whatsappLink(profile);
   const place = [profile.districtName, profile.provinceName].filter(Boolean).join(', ');
   const path = routes.publicProfile(profile.id);
   const shareText = profile.headline ? `${fullName}: ${profile.headline}` : `${fullName} en ${APP_NAME}`;
@@ -284,25 +277,33 @@ function ProfileBody({ profile, edit }: { profile: PublicProfileResponse; edit?:
             </Grid>
             <Grid size={{ xs: 12, md: 'auto' }}>
               <Stack spacing={1.5} sx={{ minWidth: { md: 260 }, mt: { md: edit ? 5 : 0 } }}>
-                {whatsapp ? (
-                  <Button
-                    component="a"
-                    href={whatsapp}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    size="large"
-                    variant="contained"
-                    startIcon={<WhatsAppIcon />}
-                    sx={{ bgcolor: WHATSAPP_GREEN, color: '#08260f', '&:hover': { bgcolor: '#1ebe5a' } }}
-                  >
-                    Escribir por WhatsApp
-                  </Button>
+                {profile.hasWhatsapp ? (
+                  <WhatsAppButton
+                    request={() => profileApi.contact(profile.id)}
+                    text={`Hola ${profile.firstName}, vi tu perfil en ${APP_NAME} y quisiera consultarte por un trabajo.`}
+                    next={path}
+                  />
                 ) : (
                   <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: { md: 'right' } }}>
                     {edit
                       ? 'Tu WhatsApp está oculto. Actívalo en Editar para que te escriban.'
-                      : `Prefiere que lo contacten por el chat de ${APP_NAME} (muy pronto).`}
+                      : profile.ad
+                        ? 'No muestra su WhatsApp aquí: contáctalo desde su aviso.'
+                        : 'No muestra su WhatsApp.'}
                   </Typography>
+                )}
+                {profile.ad && (
+                  <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2, maxWidth: { md: 320 } }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
+                      {profile.ad.title}
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      {payLabel(profile.ad)} ·{' '}
+                      <TextLink href={routes.post(profile.ad.id)} sx={{ fontWeight: 600 }}>
+                        Ver su aviso
+                      </TextLink>
+                    </Typography>
+                  </Box>
                 )}
                 <ShareButton title={fullName} text={shareText} path={path} label="Compartir perfil" variant="outlined" color="secondary" />
               </Stack>

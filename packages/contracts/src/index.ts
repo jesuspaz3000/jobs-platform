@@ -11,3 +11,4 @@ export * from './posts/index.js';
 export * from './profiles/index.js';
 export * from './trades/index.js';
 export * from './users/index.js';
+export * from './workers/index.js';

@@ -15,6 +15,7 @@ import Stack from '@mui/material/Stack';
 import Toolbar from '@mui/material/Toolbar';
 import MenuIcon from '@mui/icons-material/Menu';
 import AddIcon from '@mui/icons-material/Add';
+import { isStaff } from '@jobs/contracts';
 import BrandLogo from '@/components/ui/BrandLogo';
 import ColorModeToggle from '@/components/ui/ColorModeToggle';
 import Link from '@/components/ui/Link';
@@ -24,7 +25,8 @@ import { RegionChip } from '@/features/region';
 import { useUiStore } from '@/stores/UiStoreProvider';
 
 const NAV = [
-  { label: 'Ver avisos', href: routes.posts },
+  { label: 'Trabajos', href: routes.posts },
+  { label: 'Trabajadores', href: routes.workers },
   { label: 'Oficios', href: '/#trades' },
   { label: 'Cómo funciona', href: '/#how-it-works' },
 ];
@@ -67,7 +69,10 @@ export default function SiteHeader() {
 
           <Stack direction="row" spacing={0.5} sx={{ display: { xs: 'none', md: 'flex' } }}>
             {NAV.map((item) => (
-              <Button key={item.href} component={Link} href={item.href} color="inherit" onClick={(e) => scrollToSection(e, item.href)}>
+              <Button key={item.href} component={Link} href={item.href} color="inherit" onClick={(e) => scrollToSection(e, item.href)}
+                // Los de la landing, solo si hay espacio (en el menú del celular están todos).
+                sx={{ whiteSpace: 'nowrap', ...(item.href.startsWith('/#') && { display: { md: 'none', lg: 'inline-flex' } }) }}
+              >
                 {item.label}
               </Button>
             ))}
@@ -122,7 +127,7 @@ export default function SiteHeader() {
                 <Button component={Link} href={routes.account} variant="outlined" color="secondary" fullWidth>
                   Mi cuenta
                 </Button>
-                {user.role === 'ADMIN' && (
+                {isStaff(user.role) && (
                   <Button component={Link} href={routes.admin.home} color="inherit" fullWidth>
                     Panel admin
                   </Button>

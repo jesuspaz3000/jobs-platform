@@ -17,9 +17,9 @@ export default function PostsEmpty({ filtered }: { filtered: boolean }) {
       <Typography sx={{ color: 'text.secondary', mt: 0.5, maxWidth: 480, mx: 'auto' }}>
         {filtered
           ? 'Prueba con otro oficio o con todo el distrito. También puedes publicar lo que buscas.'
-          : 'Sé el primero: publicar es gratis y lo ven todos los maestros y clientes de la zona.'}
+          : 'Sé el primero: publicar es gratis y lo ven todos los trabajadores de la zona.'}
       </Typography>
-      <Button component={Link} href={routes.newPost} variant="contained" startIcon={<AddIcon />} sx={{ mt: 3 }}>
+      <Button component={Link} href={`${routes.newPost}?type=HIRING`} variant="contained" startIcon={<AddIcon />} sx={{ mt: 3 }}>
         Publicar aviso
       </Button>
     </Box>

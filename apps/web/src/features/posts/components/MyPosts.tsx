@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -20,6 +20,7 @@ import AddIcon from '@mui/icons-material/Add';
 import CampaignIcon from '@mui/icons-material/Campaign';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
+import GroupsIcon from '@mui/icons-material/Groups';
 import EditIcon from '@mui/icons-material/Edit';
 import PauseCircleIcon from '@mui/icons-material/PauseCircle';
 import PlayCircleIcon from '@mui/icons-material/PlayCircle';
@@ -32,7 +33,8 @@ import { routes } from '@/config/routes';
 import { ApiError } from '@/lib/http';
 import { mediaSrc } from '@/lib/media';
 import { postsApi } from '../api/posts.api';
-import { expiryLabel, placeLabel, publishedLabel } from '../lib/format';
+import { contactsLabel, expiryLabel, placeLabel, publishedLabel } from '../lib/format';
+import InterestsDialog from './InterestsDialog';
 import PostTypeChip from './PostTypeChip';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -64,7 +66,11 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<PostResponse | null>(null);
+  const [showing, setShowing] = useState<PostResponse | null>(null);
   const open = posts.filter((p) => p.status === 'ACTIVE' || p.status === 'PAUSED').length;
+
+  // Next conserva la página oculta al navegar: al volver no debe quedar la lista abierta.
+  useLayoutEffect(() => () => setShowing(null), []);
 
   const run = async (post: PostResponse, action: Action) => {
     setBusy(post.id);
@@ -173,6 +179,11 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
                     <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
                       {[payLabel(post), placeLabel(post), `Publicado: ${publishedLabel(post.createdAt).toLowerCase()}`].join(' · ')}
                     </Typography>
+                    {post.stats && (
+                      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                        {contactsLabel(post.stats)}
+                      </Typography>
+                    )}
                     {post.status === 'HIDDEN' && (
                       <Typography variant="body2" sx={{ color: 'error.main', mt: 0.5 }}>
                         Un administrador lo dio de baja por no cumplir las reglas. Ya no se puede editar.
@@ -180,6 +191,19 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
                     )}
 
                     <Stack direction="row" useFlexGap spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {post.stats && post.stats.interests > 0 && (
+                        <Button size="small" variant="outlined" startIcon={<GroupsIcon />} onClick={() => setShowing(post)}>
+                          Ver interesados
+                          {post.stats.newInterests > 0 && (
+                            <Chip
+                              size="small"
+                              color="primary"
+                              label={post.stats.newInterests === 1 ? '1 nuevo' : `${post.stats.newInterests} nuevos`}
+                              sx={{ ml: 1, height: 20 }}
+                            />
+                          )}
+                        </Button>
+                      )}
                       {(post.isExpired || post.status === 'CLOSED' || (live && expiresSoon(post))) && editable && (
                         <Button size="small" variant="contained" startIcon={<ReplayIcon />} disabled={isBusy} onClick={() => void run(post, 'renew')}>
                           {post.status === 'CLOSED' ? 'Volver a publicar' : 'Renovar 30 días'}
@@ -217,6 +241,16 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
             );
           })}
         </Stack>
+      )}
+
+      {showing && (
+        <InterestsDialog
+          post={showing}
+          onClose={() => setShowing(null)}
+          onSeen={() =>
+            setPosts((prev) => prev.map((p) => (p.id === showing.id && p.stats ? { ...p, stats: { ...p.stats, newInterests: 0 } } : p)))
+          }
+        />
       )}
 
       <Dialog open={!!toDelete} onClose={busy ? undefined : () => setToDelete(null)} maxWidth="xs" fullWidth>

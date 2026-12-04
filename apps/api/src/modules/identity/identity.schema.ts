@@ -36,7 +36,7 @@ export const users = pgTable('users', {
   /** Busca trabajo ahora. */
   isAvailable: boolean().notNull().default(true),
   hasOwnTools: boolean().notNull().default(false),
-  role: varchar({ length: 20 }).notNull().default('USER'), // USER | ADMIN
+  role: varchar({ length: 20 }).notNull().default('USER'), // USER | MODERATOR | ADMIN
   status: varchar({ length: 20 }).notNull().default('ACTIVE'), // ACTIVE | SUSPENDED
   emailVerifiedAt: tsz(),
   failedLoginAttempts: integer().notNull().default(0),

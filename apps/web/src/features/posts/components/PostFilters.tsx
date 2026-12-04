@@ -7,15 +7,13 @@ import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import PlaceIcon from '@mui/icons-material/Place';
-import { type PostType, TRADES } from '@jobs/contracts';
+import { TRADES } from '@jobs/contracts';
 import { useRegionDistricts, useRegionStore } from '@/features/region';
 import { type PostFiltersValue, postsHref } from '../lib/query';
 
 /**
- * Filtros del listado: tipo, oficio y distrito (de la zona elegida). Cada cambio va a la URL,
+ * Filtros del listado: oficio y distrito (de la zona elegida). Cada cambio va a la URL,
  * así el link se puede compartir y "atrás" funciona. Si cambia la zona, el listado la sigue.
  */
 export default function PostFilters({ value }: { value: PostFiltersValue }) {
@@ -35,24 +33,11 @@ export default function PostFilters({ value }: { value: PostFiltersValue }) {
     if (regionCode) router.replace(postsHref({ ...value, province: regionCode, district: undefined }), { scroll: false });
   }, [regionCode, value, router]);
 
-  const hasFilters = !!(value.type || value.trade || value.district);
+  const hasFilters = !!(value.trade || value.district);
 
   return (
     <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ alignItems: { md: 'center' } }}>
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={value.type ?? 'ALL'}
-          onChange={(_, next: PostType | 'ALL' | null) => next && go({ type: next === 'ALL' ? undefined : next })}
-          aria-label="Tipo de aviso"
-          sx={{ flexShrink: 0, '& .MuiToggleButton-root': { px: 1.75, fontWeight: 600, textTransform: 'none' } }}
-        >
-          <ToggleButton value="ALL">Todos</ToggleButton>
-          <ToggleButton value="HIRING">Se necesita</ToggleButton>
-          <ToggleButton value="AVAILABLE">Disponibles</ToggleButton>
-        </ToggleButtonGroup>
-
         <TextField select size="small" label="Oficio" value={value.trade ?? ''} onChange={(e) => go({ trade: (e.target.value || undefined) as PostFiltersValue['trade'] })}>
           <MenuItem value="">Todos los oficios</MenuItem>
           {TRADES.map((t) => (
@@ -84,7 +69,7 @@ export default function PostFilters({ value }: { value: PostFiltersValue }) {
         )}
 
         {hasFilters && (
-          <Button color="inherit" onClick={() => go({ type: undefined, trade: undefined, district: undefined })} sx={{ flexShrink: 0 }}>
+          <Button color="inherit" onClick={() => go({ trade: undefined, district: undefined })} sx={{ flexShrink: 0 }}>
             Limpiar
           </Button>
         )}
