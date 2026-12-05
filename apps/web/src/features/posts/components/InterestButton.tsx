@@ -69,7 +69,7 @@ export default function InterestButton({ post, onChange }: Props) {
             </Button>
           }
         >
-          Enviaste tus datos. Te escribirán si les interesa.
+          Enviaste tus datos. Si te elige, te escribirá; si el trabajo se cubre, te avisamos.
         </Alert>
         {error && <Alert severity="error">{error}</Alert>}
       </Stack>
@@ -82,7 +82,7 @@ export default function InterestButton({ post, onChange }: Props) {
         Me interesa
       </Button>
       <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center' }}>
-        {post.author.firstName} no muestra su número: deja tus datos y te escribe.
+        {post.author.firstName} no muestra su número: deja tus datos y te escribe si le convences.
       </Typography>
 
       <Dialog open={open} onClose={saving ? undefined : () => setOpen(false)} maxWidth="xs" fullWidth aria-labelledby="interest-title">
@@ -91,7 +91,8 @@ export default function InterestButton({ post, onChange }: Props) {
           <Stack spacing={2.5}>
             {error && <Alert severity="error">{error}</Alert>}
             <DialogContentText>
-              {post.author.firstName} verá tu nombre, tu perfil y tu celular ({user.phone.replace(/^\+51(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')}).
+              {post.author.firstName} verá tu nombre, tu perfil y tu celular (
+              {user.phone.replace(/^\+51(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')}).
             </DialogContentText>
             <TextField
               label="Mensaje (opcional)"

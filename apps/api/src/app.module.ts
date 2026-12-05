@@ -4,6 +4,7 @@ import { envSchema } from './config/env.schema.js';
 import { IdentityModule } from './modules/identity/index.js';
 import { LocationsModule } from './modules/locations/index.js';
 import { MediaModule } from './modules/media/index.js';
+import { NotificationsModule } from './modules/notifications/index.js';
 import { PostsModule } from './modules/posts/index.js';
 import { ProfilesModule } from './modules/profiles/index.js';
 import { TradesModule } from './modules/trades/index.js';
@@ -28,6 +29,7 @@ import { RateLimitModule } from './shared/http/rate-limit.js';
     MediaModule,
     ProfilesModule,
     PostsModule,
+    NotificationsModule,
     WorkersModule,
   ],
 })

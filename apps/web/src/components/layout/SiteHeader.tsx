@@ -21,6 +21,7 @@ import ColorModeToggle from '@/components/ui/ColorModeToggle';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
 import { LogoutDialog, UserMenu, useAuthStore } from '@/features/auth';
+import { NotificationBell } from '@/features/notifications';
 import { RegionChip } from '@/features/region';
 import { useUiStore } from '@/stores/UiStoreProvider';
 
@@ -69,7 +70,12 @@ export default function SiteHeader() {
 
           <Stack direction="row" spacing={0.5} sx={{ display: { xs: 'none', md: 'flex' } }}>
             {NAV.map((item) => (
-              <Button key={item.href} component={Link} href={item.href} color="inherit" onClick={(e) => scrollToSection(e, item.href)}
+              <Button
+                key={item.href}
+                component={Link}
+                href={item.href}
+                color="inherit"
+                onClick={(e) => scrollToSection(e, item.href)}
                 // Los de la landing, solo si hay espacio (en el menú del celular están todos).
                 sx={{ whiteSpace: 'nowrap', ...(item.href.startsWith('/#') && { display: { md: 'none', lg: 'inline-flex' } }) }}
               >
@@ -86,19 +92,20 @@ export default function SiteHeader() {
                 Ingresar
               </Button>
             )}
-            <Button component={Link} href={routes.newPost} variant="contained" startIcon={<AddIcon />}>
+            <Button component={Link} href={routes.newPost} variant="contained" startIcon={<AddIcon />} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
               Publicar aviso
             </Button>
           </Stack>
 
           {/* La sesión ya viene del servidor: el primer HTML sale con el avatar o con "Ingresar". */}
-          {status === 'authenticated' && user && <UserMenu user={user} />}
+          {status === 'authenticated' && user && (
+            <>
+              <NotificationBell />
+              <UserMenu user={user} />
+            </>
+          )}
 
-          <IconButton
-            aria-label="Abrir menú"
-            onClick={() => setOpen(true)}
-            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
-          >
+          <IconButton aria-label="Abrir menú" onClick={() => setOpen(true)} sx={{ display: { xs: 'inline-flex', md: 'none' } }}>
             <MenuIcon />
           </IconButton>
         </Toolbar>

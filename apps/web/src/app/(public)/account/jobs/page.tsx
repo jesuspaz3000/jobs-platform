@@ -11,17 +11,19 @@ import { getMyPosts } from '@/features/posts/api/posts.server';
 
 export const metadata: Metadata = { title: 'Mis avisos', robots: { index: false } };
 
-async function MyPostsLoader() {
-  const posts = await getMyPosts();
+// ?interests={id}: abre la lista de interesados de ese aviso (link de la notificación).
+async function MyPostsLoader({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [posts, params] = await Promise.all([getMyPosts(), searchParams]);
+  const openInterests = Number(params.interests) || undefined;
   if (!posts) redirect(`${routes.login}?next=${encodeURIComponent(routes.myPosts)}`);
   return (
     <FreshOnNavigation>
-      <MyPosts initial={posts} />
+      <MyPosts initial={posts} openInterests={openInterests} />
     </FreshOnNavigation>
   );
 }
 
-export default function MyPostsPage() {
+export default function MyPostsPage({ searchParams }: PageProps<'/account/jobs'>) {
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
       <Suspense
@@ -31,7 +33,7 @@ export default function MyPostsPage() {
           </Box>
         }
       >
-        <MyPostsLoader />
+        <MyPostsLoader searchParams={searchParams} />
       </Suspense>
     </Container>
   );

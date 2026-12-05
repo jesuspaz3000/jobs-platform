@@ -6,3 +6,4 @@ export * from '../../../modules/posts/posts.schema.js';
 export * from '../../../modules/contacts/contacts.schema.js';
 export * from '../../../modules/media/media.schema.js';
 export * from '../../../modules/profiles/profiles.schema.js';
+export * from '../../../modules/notifications/notifications.schema.js';

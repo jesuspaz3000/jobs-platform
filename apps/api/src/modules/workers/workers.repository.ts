@@ -223,6 +223,89 @@ export class WorkersRepository {
     return [...reveals, ...interests];
   }
 
+  // ---------- Inicio del panel ----------
+
+  async overviewUsers(newSince: Date) {
+    const [row] = await this.db
+      .select({
+        total: count(),
+        newThisWeek: sql<number>`(count(*) filter (where ${gt(users.createdAt, newSince)}))::int`,
+        pendingFirstLogin: sql<number>`(count(*) filter (where ${users.lastLoginAt} is null))::int`,
+        suspended: sql<number>`(count(*) filter (where ${eq(users.status, 'SUSPENDED')}))::int`,
+      })
+      .from(users);
+    return row;
+  }
+
+  /** Avisos vigentes por tipo (de cuentas activas, como en el listado) y dados de baja. */
+  async overviewPosts() {
+    const open = and(eq(posts.status, 'ACTIVE'), gt(posts.expiresAt, sql`now()`), eq(users.status, 'ACTIVE'));
+    const [row] = await this.db
+      .select({
+        hiring: sql<number>`(count(*) filter (where ${and(open, eq(posts.type, 'HIRING'))}))::int`,
+        peopleNeeded: sql<number>`coalesce(sum(coalesce(${posts.workersNeeded}, 1)) filter (where ${and(open, eq(posts.type, 'HIRING'))}), 0)::int`,
+        available: sql<number>`(count(*) filter (where ${and(open, eq(posts.type, 'AVAILABLE'))}))::int`,
+        hidden: sql<number>`(count(*) filter (where ${eq(posts.status, 'HIDDEN')}))::int`,
+      })
+      .from(posts)
+      .innerJoin(users, eq(users.id, posts.authorId));
+    return row;
+  }
+
+  /** Personas en el directorio (la misma regla que el listado, sin filtros). */
+  async overviewWorkers() {
+    const [row] = await this.db
+      .select({ total: count() })
+      .from(users)
+      .leftJoin(districts, eq(districts.code, users.districtUbigeo))
+      .where(this.where(ALL));
+    return row.total;
+  }
+
+  /** WhatsApp pedidos (desde avisos o perfiles) y "Me interesa" desde `since`. */
+  async overviewContacts(since: Date) {
+    const [[reveals], [interests]] = await Promise.all([
+      this.db.select({ total: count() }).from(contactReveals).where(gt(contactReveals.lastAt, since)),
+      this.db.select({ total: count() }).from(postInterests).where(gt(postInterests.createdAt, since)),
+    ]);
+    return reveals.total + interests.total;
+  }
+
+  async recentPosts(limit: number) {
+    return this.db
+      .select({
+        id: posts.id,
+        title: posts.title,
+        type: posts.type,
+        status: posts.status,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        districtName: districts.name,
+        createdAt: posts.createdAt,
+      })
+      .from(posts)
+      .innerJoin(users, eq(users.id, posts.authorId))
+      .innerJoin(districts, eq(districts.code, posts.districtUbigeo))
+      .orderBy(desc(posts.id))
+      .limit(limit);
+  }
+
+  async recentUsers(limit: number) {
+    return this.db
+      .select({
+        id: users.id,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        role: users.role,
+        status: users.status,
+        createdAt: users.createdAt,
+        lastLoginAt: users.lastLoginAt,
+      })
+      .from(users)
+      .orderBy(desc(users.id))
+      .limit(limit);
+  }
+
   async tradesOf(userIds: number[]) {
     const rows = await this.db
       .select({ userId: userTrades.userId, slug: trades.slug, name: trades.name, yearsExperience: userTrades.yearsExperience })

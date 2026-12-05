@@ -27,6 +27,8 @@ export const postsApi = {
   withdrawInterest: (id: number) => http.delete<void>(`/posts/${id}/interest`),
   interests: (id: number) => http.get<PostInterestRow[]>(`/me/posts/${id}/interests`),
   markInterestsSeen: (id: number) => http.post<void>(`/me/posts/${id}/interests/seen`),
+  /** Le escribí a un interesado: ya no recibe el "ya se cubrió". */
+  markInterestContacted: (id: number, userId: number) => http.post<void>(`/me/posts/${id}/interests/${userId}/contacted`),
   uploadPhoto,
 };
 

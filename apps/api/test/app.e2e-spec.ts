@@ -405,7 +405,8 @@ describe('API (e2e)', () => {
         imagesCount: 1,
         author: { firstName: 'Pedro' },
       });
-      expect(post).toMatchObject({ contactMode: 'WHATSAPP', canContact: true, stats: { contacts: 0, interests: 0, newInterests: 0 } });
+      // "Se necesita" va siempre con "Me interesa", aunque pidan WhatsApp.
+      expect(post).toMatchObject({ contactMode: 'INTEREST', canContact: true, stats: { contacts: 0, interests: 0, newInterests: 0 } });
       // Vence en ~30 días.
       const days = (new Date(post.expiresAt).getTime() - Date.now()) / 86_400_000;
       expect(days).toBeGreaterThan(29);
@@ -554,6 +555,15 @@ describe('API (e2e)', () => {
         const total = (await request(server).get(`/workers?trade=${slug}&pageSize=1`).expect(200)).body.total;
         expect(stats.find((s) => s.slug === slug)?.available).toBe(total);
       }
+
+      // Inicio del panel: mismas reglas (directorio y faltantes) y lo último que pasó.
+      await agent.get('/admin/overview').expect(404);
+      const overview = (await staff.get('/admin/overview').expect(200)).body;
+      expect(overview.workersAvailable).toBe((await request(server).get('/workers?pageSize=1').expect(200)).body.total);
+      expect(overview.shortage).toEqual(page.shortage.slice(0, 5));
+      expect(overview.users.total).toBeGreaterThanOrEqual(overview.users.newThisWeek);
+      expect(overview.recentUsers[0]).toMatchObject({ id: staffId, role: 'MODERATOR', lastLoginAt: expect.any(String) });
+      expect(overview.recentPosts.length).toBeGreaterThan(0);
     });
 
     it('modalidad de pago: contrato con estimado o a cotizar; jornal y sueldo con monto', async () => {
@@ -669,7 +679,7 @@ describe('API (e2e)', () => {
       await admin.patch('/admin/users/999999999/status').send({ status: 'ACTIVE' }).expect(404);
     });
 
-    it('contacto: el número solo con sesión, con límite diario; "Me interesa" no lo muestra', async () => {
+    it('contacto: el número solo con sesión, con límite diario; "Se necesita" solo con "Me interesa"', async () => {
       const server = app.getHttpServer();
       const db = app.get<Database>(DB);
       const author = await newUser();
@@ -677,7 +687,12 @@ describe('API (e2e)', () => {
       const worker = await newUser();
       const workerMe = (await worker.get('/auth/me').expect(200)).body.user as { id: number; phone: string };
       const ip = () => ({ 'X-Forwarded-For': nextIp() });
-      const { body: post } = await author.post('/me/posts').send(hiring()).expect(201);
+      // "Disponible" puede mostrar su WhatsApp.
+      const { body: post } = await author
+        .post('/me/posts')
+        .send(hiring({ type: 'AVAILABLE', contactMode: 'WHATSAPP' }))
+        .expect(201);
+      expect(post.contactMode).toBe('WHATSAPP');
 
       // Ni el detalle ni el listado traen el celular.
       for (const path of [`/posts/${post.id}`, '/posts?pageSize=50']) {
@@ -694,11 +709,9 @@ describe('API (e2e)', () => {
       expect((await worker.get(`/posts/${post.id}`).expect(200)).body.stats).toBeNull();
       await worker.post(`/posts/${post.id}/interest`).set(ip()).send({}).expect(403);
 
-      // "Que me dejen sus datos".
-      const { body: quiet } = await author
-        .post('/me/posts')
-        .send(hiring({ contactMode: 'INTEREST' }))
-        .expect(201);
+      // "Se necesita": solo "Me interesa"; el autor decide a quién escribir.
+      const { body: quiet } = await author.post('/me/posts').send(hiring()).expect(201);
+      expect(quiet.contactMode).toBe('INTEREST');
       await author
         .post('/me/posts')
         .send(hiring({ contactMode: 'OTRO' }))
@@ -728,15 +741,52 @@ describe('API (e2e)', () => {
       const stats = async () => (await author.get(`/posts/${quiet.id}`).expect(200)).body.stats;
       expect(await stats()).toEqual({ contacts: 0, interests: 1, newInterests: 1 });
       await worker.post(`/me/posts/${quiet.id}/interests/seen`).expect(404);
+      // Campana del autor: una sola notificación por aviso que va sumando; al interesado no le llega nada.
+      const worker2 = await newUser();
+      const worker2Me = (await worker2.get('/auth/me').expect(200)).body.user as { id: number };
+      await worker2.post(`/posts/${quiet.id}/interest`).set(ip()).send({}).expect(204);
+      const bell = (await author.get('/me/notifications').expect(200)).body;
+      expect(bell).toMatchObject({ unread: 1, items: [{ type: 'NEW_INTERESTS', post: { id: quiet.id }, count: 2, read: false }] });
+      expect((await worker.get('/me/notifications/unread').expect(200)).body).toEqual({ unread: 0 });
+      expect(sent()).toHaveLength(1);
       await author.post(`/me/posts/${quiet.id}/interests/seen`).expect(204);
-      expect(await stats()).toEqual({ contacts: 0, interests: 1, newInterests: 0 });
+      expect(await stats()).toEqual({ contacts: 0, interests: 2, newInterests: 0 });
+      expect((await author.get('/me/notifications/unread').expect(200)).body).toEqual({ unread: 0 });
 
       // Retirar y volver a marcar no repite el correo.
       await worker.delete(`/posts/${quiet.id}/interest`).expect(204);
-      expect(await stats()).toMatchObject({ interests: 0 });
-      await worker.post(`/posts/${quiet.id}/interest`).set(ip()).send({}).expect(204);
       expect(await stats()).toMatchObject({ interests: 1 });
+      await worker.post(`/posts/${quiet.id}/interest`).set(ip()).send({}).expect(204);
+      expect(await stats()).toMatchObject({ interests: 2 });
       expect(sent()).toHaveLength(1);
+
+      // El autor le escribe a uno; al cubrir el aviso, solo al otro le llega "ya se cubrió" (una sola vez).
+      await author.post(`/me/posts/${quiet.id}/interests/${worker2Me.id}/contacted`).expect(204);
+      await author.post(`/me/posts/${quiet.id}/interests/${authorMe.id}/contacted`).expect(404);
+      await worker.post(`/me/posts/${quiet.id}/interests/${worker2Me.id}/contacted`).expect(404);
+      const contacted = (await author.get(`/me/posts/${quiet.id}/interests`).expect(200)).body as {
+        user: { id: number };
+        contacted: boolean;
+      }[];
+      expect(contacted.find((r) => r.user.id === worker2Me.id)?.contacted).toBe(true);
+      expect(contacted.find((r) => r.user.id === workerMe.id)?.contacted).toBe(false);
+      for (const status of ['CLOSED', 'ACTIVE', 'CLOSED']) {
+        await author.patch(`/me/posts/${quiet.id}/status`).send({ status }).expect(200);
+      }
+      const filled = (await worker.get('/me/notifications').expect(200)).body;
+      expect(filled).toMatchObject({
+        unread: 1,
+        items: [{ type: 'POST_FILLED', post: { id: quiet.id, title: quiet.title }, read: false }],
+      });
+      expect(filled.items).toHaveLength(1);
+      expect((await worker2.get('/me/notifications/unread').expect(200)).body).toEqual({ unread: 0 });
+      await worker.post('/me/notifications/read').expect(204);
+      // Leerla no cambia su fecha (la lista se ordena por la última novedad).
+      expect((await worker.get('/me/notifications').expect(200)).body).toMatchObject({
+        unread: 0,
+        items: [{ read: true, updatedAt: filled.items[0].updatedAt }],
+      });
+      await request(server).get('/me/notifications').expect(401);
 
       // Máximo diario: el contacto número 31 se rechaza; a quien ya contactó, sí puede volver a escribirle.
       const fake = await db

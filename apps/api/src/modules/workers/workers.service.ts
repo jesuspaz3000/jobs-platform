@@ -1,15 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type AdminOverview,
   type AdminTradeStatsQuery,
+  adminTradeStatsQuerySchema,
   type AdminTradeStatsResponse,
   type AdminTradeStatsRow,
   tradeBalance,
   tradeGap,
   TRADE_STATS_DAYS,
   TRADES,
+  OVERVIEW_NEW_DAYS,
+  OVERVIEW_RECENT,
   paginated,
+  type PostStatus,
+  type PostType,
   relevantSkills,
   type TradeSlug,
+  type UserRole,
+  type UserStatus,
   WORKER_CARD_IMAGES,
   WORKER_CARD_SKILLS,
   type WorkerListQuery,
@@ -30,6 +38,41 @@ const plain = (text: string) =>
 @Injectable()
 export class WorkersService {
   constructor(private readonly repo: WorkersRepository) {}
+
+  /** Inicio del panel: cifras de la plataforma y lo último que pasó. */
+  async overview(): Promise<AdminOverview> {
+    const day = 24 * 60 * 60 * 1000;
+    const [users, posts, workersAvailable, contacts, trades, recentPosts, recentUsers] = await Promise.all([
+      this.repo.overviewUsers(new Date(Date.now() - OVERVIEW_NEW_DAYS * day)),
+      this.repo.overviewPosts(),
+      this.repo.overviewWorkers(),
+      this.repo.overviewContacts(new Date(Date.now() - TRADE_STATS_DAYS * day)),
+      this.tradeStats(adminTradeStatsQuerySchema.parse({ pageSize: 1 })),
+      this.repo.recentPosts(OVERVIEW_RECENT),
+      this.repo.recentUsers(OVERVIEW_RECENT),
+    ]);
+    return {
+      users,
+      posts,
+      workersAvailable,
+      contacts,
+      shortage: trades.shortage.slice(0, OVERVIEW_RECENT),
+      recentPosts: recentPosts.map(({ firstName, lastName, createdAt, ...p }) => ({
+        ...p,
+        type: p.type as PostType,
+        status: p.status as PostStatus,
+        authorName: `${firstName} ${lastName}`,
+        createdAt: createdAt.toISOString(),
+      })),
+      recentUsers: recentUsers.map((u) => ({
+        ...u,
+        role: u.role as UserRole,
+        status: u.status as UserStatus,
+        createdAt: u.createdAt.toISOString(),
+        lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+      })),
+    };
+  }
 
   async tradeStats(query: AdminTradeStatsQuery): Promise<AdminTradeStatsResponse> {
     const since = new Date(Date.now() - TRADE_STATS_DAYS * 24 * 60 * 60 * 1000);

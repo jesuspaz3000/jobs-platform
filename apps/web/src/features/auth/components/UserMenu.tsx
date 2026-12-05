@@ -39,7 +39,7 @@ export default function UserMenu({ user }: { user: SessionUser }) {
         <Avatar src={mediaSrc(user.avatarUrl)} sx={{ width: 36, height: 36, bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 }}>
           {initials(user)}
         </Avatar>
-        <Typography sx={{ display: { xs: 'none', lg: 'block' }, fontWeight: 600 }}>{user.firstName}</Typography>
+        <Typography sx={{ display: { xs: 'none', xl: 'block' }, fontWeight: 600 }}>{user.firstName}</Typography>
       </ButtonBase>
 
       <Menu

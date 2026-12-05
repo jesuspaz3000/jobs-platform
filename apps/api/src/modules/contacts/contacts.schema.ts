@@ -49,6 +49,8 @@ export const postInterests = pgTable(
     createdAt: tsz().notNull().defaultNow(),
     /** Cuándo lo vio el autor. */
     seenAt: tsz(),
+    /** El autor le escribió desde la lista: no recibe el "ya se cubrió". */
+    contactedAt: tsz(),
     withdrawnAt: tsz(),
   },
   (t) => [unique('post_interests_once').on(t.postId, t.userId), index('post_interests_user_idx').on(t.userId, t.createdAt)],

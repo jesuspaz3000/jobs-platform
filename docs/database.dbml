@@ -186,7 +186,7 @@ Table posts {
   pay_period varchar(20) [not null, default: 'NEGOTIABLE', note: 'DAY | CONTRACT | WEEK | MONTH | NEGOTIABLE']
   start_date date
   duration varchar(20) [note: 'DAYS | WEEKS | MONTHS | PERMANENT']
-  contact_mode varchar(20) [not null, default: 'WHATSAPP', note: 'WHATSAPP | INTEREST']
+  contact_mode varchar(20) [not null, default: 'WHATSAPP', note: 'WHATSAPP | INTEREST (HIRING siempre INTEREST)']
   contact_phone varchar(20) [note: 'Reservado']
   status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | PAUSED | CLOSED | HIDDEN']
   views_count integer [not null, default: 0]
@@ -246,11 +246,28 @@ Table post_interests {
   message varchar(300)
   created_at timestamptz [not null, default: `now()`]
   seen_at timestamptz [note: 'Cuándo lo vio el autor']
+  contacted_at timestamptz [note: 'El autor le escribió: no recibe el "ya se cubrió"']
   withdrawn_at timestamptz
 
   indexes {
     (post_id, user_id) [unique, name: 'post_interests_once']
     (user_id, created_at) [name: 'post_interests_user_idx']
+  }
+}
+
+Table notifications {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  type varchar(30) [not null, note: 'NEW_INTERESTS | POST_FILLED']
+  post_id bigint [ref: > posts.id, note: 'ON DELETE CASCADE']
+  count integer [not null, default: 1, note: 'Interesados nuevos agrupados mientras no la lea']
+  read_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`, note: 'Última novedad (no cambia al leerla)']
+
+  indexes {
+    (user_id, updated_at) [name: 'notifications_user_idx']
+    (user_id, post_id, type) [unique, name: 'notifications_unread_once', note: 'WHERE read_at IS NULL']
   }
 }
 
@@ -280,4 +297,5 @@ TableGroup avisos {
   post_images
   contact_reveals
   post_interests
+  notifications
 }

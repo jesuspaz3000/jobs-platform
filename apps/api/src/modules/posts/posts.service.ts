@@ -123,7 +123,13 @@ export class PostsService {
 
   async markInterestsSeen(authorId: number, id: number): Promise<void> {
     await this.ownRow(authorId, id);
-    await this.contacts.markSeen(id);
+    await this.contacts.markSeen(authorId, id);
+  }
+
+  /** El autor le escribió a un interesado (botón de WhatsApp de la lista). */
+  async markInterestContacted(authorId: number, id: number, userId: number): Promise<void> {
+    await this.ownRow(authorId, id);
+    if (!(await this.contacts.markContacted(id, userId))) throw new NotFoundException('Esa persona no está interesada en este aviso.');
   }
 
   async create(authorId: number, input: PostInput): Promise<PostResponse> {
@@ -154,6 +160,8 @@ export class PostsService {
     const row = await this.ownEditable(authorId, id);
     if (status === 'ACTIVE') return this.reopen(authorId, row);
     await this.repo.setStatus(id, { status });
+    // Cubierto: a los interesados que no contactó les llega "ya se cubrió" (una vez por aviso).
+    if (status === 'CLOSED' && row.status !== 'CLOSED' && row.type === 'HIRING') await this.contacts.postFilled(row);
     return this.loadOwn(authorId, id);
   }
 
@@ -185,7 +193,8 @@ export class PostsService {
     const row = await this.repo.findById(id);
     if (!row) throw new NotFoundException(NOT_FOUND);
     // Un moderador no restaura el aviso que le dieron de baja.
-    if (row.authorId === admin.user.id && admin.user.role !== 'ADMIN') throw new ForbiddenException('No puedes moderar tus propios avisos.');
+    if (row.authorId === admin.user.id && admin.user.role !== 'ADMIN')
+      throw new ForbiddenException('No puedes moderar tus propios avisos.');
     await this.repo.setStatus(id, { status });
     return this.get(id, admin);
   }

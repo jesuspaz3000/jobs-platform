@@ -27,9 +27,7 @@ export class ContactsRepository {
     const [row] = await tx
       .select({ total: countDistinct(contactReveals.targetUserId) })
       .from(contactReveals)
-      .where(
-        and(eq(contactReveals.viewerId, viewerId), ne(contactReveals.targetUserId, targetUserId), gt(contactReveals.lastAt, since)),
-      );
+      .where(and(eq(contactReveals.viewerId, viewerId), ne(contactReveals.targetUserId, targetUserId), gt(contactReveals.lastAt, since)));
     return row.total;
   }
 
@@ -90,6 +88,7 @@ export class ContactsRepository {
         message: postInterests.message,
         createdAt: postInterests.createdAt,
         seenAt: postInterests.seenAt,
+        contactedAt: postInterests.contactedAt,
       })
       .from(postInterests)
       .innerJoin(users, eq(users.id, postInterests.userId))
@@ -113,6 +112,26 @@ export class ContactsRepository {
       .update(postInterests)
       .set({ seenAt: new Date() })
       .where(and(eq(postInterests.postId, postId), isNull(postInterests.seenAt)));
+  }
+
+  /** El autor le escribe a un interesado (solo cuenta la primera vez). */
+  async markContacted(postId: number, userId: number): Promise<boolean> {
+    const rows = await this.db
+      .update(postInterests)
+      .set({ contactedAt: new Date() })
+      .where(and(eq(postInterests.postId, postId), eq(postInterests.userId, userId), isNull(postInterests.contactedAt)))
+      .returning({ id: postInterests.id });
+    if (rows.length > 0) return true;
+    return !!(await this.findInterest(postId, userId));
+  }
+
+  /** Interesados vigentes a los que el autor no escribió (para avisarles que ya se cubrió). */
+  async notContacted(postId: number) {
+    return this.db
+      .select({ id: users.id, firstName: users.firstName, email: users.email })
+      .from(postInterests)
+      .innerJoin(users, eq(users.id, postInterests.userId))
+      .where(and(eq(postInterests.postId, postId), isNull(postInterests.contactedAt), isCurrent()));
   }
 
   /** Contactos e interesados de cada aviso (solo para su autor). */

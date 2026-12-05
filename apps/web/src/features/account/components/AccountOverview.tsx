@@ -14,7 +14,7 @@ import Typography from '@mui/material/Typography';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import AssignmentIndIcon from '@mui/icons-material/AssignmentInd';
 import CampaignIcon from '@mui/icons-material/Campaign';
-import ChatIcon from '@mui/icons-material/Chat';
+import NotificationsIcon from '@mui/icons-material/Notifications';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import Link from '@/components/ui/Link';
 import { routes } from '@/config/routes';
@@ -40,7 +40,12 @@ const SHORTCUTS = [
     text: 'Pausa, marca como cubierto, renueva o edita tus avisos.',
     href: routes.myPosts,
   },
-  { icon: <ChatIcon fontSize="large" />, title: 'Mensajes', text: 'Conversaciones con clientes y trabajadores.', href: null },
+  {
+    icon: <NotificationsIcon fontSize="large" />,
+    title: 'Notificaciones',
+    text: 'Quién se interesó en tus avisos y los trabajos a los que postulaste.',
+    href: routes.notifications,
+  },
 ];
 
 // Inicio del área del usuario. Los accesos sin href se habilitan en las próximas entregas.
@@ -64,7 +69,14 @@ export default function AccountOverview() {
       </Typography>
       <Box sx={{ mt: 0.5, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
         <Typography sx={{ color: 'text.secondary' }}>Este es tu espacio en ChambaPro.</Typography>
-        <Button component={Link} href={routes.publicProfile(user.id)} size="small" color="secondary" variant="outlined" startIcon={<VisibilityIcon />}>
+        <Button
+          component={Link}
+          href={routes.publicProfile(user.id)}
+          size="small"
+          color="secondary"
+          variant="outlined"
+          startIcon={<VisibilityIcon />}
+        >
           Ver mi perfil público
         </Button>
       </Box>
@@ -72,8 +84,8 @@ export default function AccountOverview() {
       {welcome && (
         <Alert severity="success" sx={{ mt: 3 }}>
           <AlertTitle>¡Tu cuenta está lista!</AlertTitle>
-          Completa tu perfil de trabajo para que los clientes te encuentren: tus oficios, años de experiencia y
-          fotos de obras que hiciste. No necesitas CV.
+          Completa tu perfil de trabajo para que los clientes te encuentren: tus oficios, años de experiencia y fotos de obras que hiciste.
+          No necesitas CV.
         </Alert>
       )}
 
@@ -107,9 +119,7 @@ export default function AccountOverview() {
                 <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
                   {s.text}
                 </Typography>
-                {!s.href && (
-                  <Chip size="small" variant="outlined" label="Próximamente" sx={{ mt: 1 }} />
-                )}
+                {!s.href && <Chip size="small" variant="outlined" label="Próximamente" sx={{ mt: 1 }} />}
               </Box>
             </Box>
           );

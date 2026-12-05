@@ -72,12 +72,18 @@ export const POST_DURATIONS = {
 export type PostDuration = keyof typeof POST_DURATIONS;
 const POST_DURATION_KEYS = Object.keys(POST_DURATIONS) as [PostDuration, ...PostDuration[]];
 
-/** Cómo lo contactan: ven su WhatsApp (con sesión) o los interesados dejan sus datos y él o ella escribe. */
+/**
+ * Cómo lo contactan: ven su WhatsApp (con sesión) o los interesados dejan sus datos y él o ella escribe.
+ * "Se necesita" siempre va con "Me interesa" (al cliente no lo llenan de mensajes); "Disponible" elige.
+ */
 export const CONTACT_MODES = {
   WHATSAPP: 'Por WhatsApp',
   INTEREST: 'Que me dejen sus datos',
 } as const;
 export type ContactMode = keyof typeof CONTACT_MODES;
+
+/** "Se necesita": solo "Me interesa". "Disponible": lo que eligió (WhatsApp por defecto). */
+export const contactModeFor = (type: PostType, chosen: ContactMode = 'WHATSAPP'): ContactMode => (type === 'HIRING' ? 'INTEREST' : chosen);
 
 /** Máximo de fotos por aviso (lo que se quiere construir, avance de obra, trabajos anteriores). */
 export const MAX_POST_IMAGES = 6;
@@ -136,7 +142,7 @@ export const postInputSchema = z
     payPeriod: z.enum(PAY_PERIOD_KEYS, 'Elige cómo se paga'),
     startDate: z.iso.date('Fecha inválida').nullable().default(null),
     duration: z.enum(POST_DURATION_KEYS, 'Duración inválida').nullable().default(null),
-    contactMode: z.enum(['WHATSAPP', 'INTEREST'], 'Elige cómo quieres que te contacten'),
+    contactMode: z.enum(['WHATSAPP', 'INTEREST'], 'Elige cómo quieres que te contacten').default('WHATSAPP'),
     imageIds: z
       .array(mediaIdSchema)
       .max(MAX_POST_IMAGES, `Máximo ${MAX_POST_IMAGES} fotos`)
@@ -149,6 +155,7 @@ export const postInputSchema = z
     // "cuántas personas" solo aplica a "Se necesita".
     payAmount: post.payPeriod === 'NEGOTIABLE' ? null : post.payAmount,
     workersNeeded: post.type === 'HIRING' ? post.workersNeeded : null,
+    contactMode: contactModeFor(post.type, post.contactMode),
   }))
   .refine((post) => !PAY_AMOUNT_REQUIRED.includes(post.payPeriod) || post.payAmount !== null, {
     path: ['payAmount'],
@@ -262,6 +269,8 @@ export type PostInterestRow = {
   phone: string;
   message: string | null;
   isNew: boolean;
+  /** El autor ya le escribió (con el botón de WhatsApp de la lista). */
+  contacted: boolean;
   createdAt: string;
 };
 

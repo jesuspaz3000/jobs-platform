@@ -15,6 +15,8 @@ export const routes = {
   account: '/account',
   profile: '/account/profile',
   myPosts: '/account/jobs',
+  /** Campana: interesados en mis avisos y trabajos a los que postulé que ya se cubrieron. */
+  notifications: '/account/notifications',
   /** Perfil público (link para compartir). */
   publicProfile: (id: number) => `/profile/${id}`,
   admin: {

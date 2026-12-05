@@ -34,6 +34,7 @@ import { ApiError } from '@/lib/http';
 import { mediaSrc } from '@/lib/media';
 import { postsApi } from '../api/posts.api';
 import { contactsLabel, expiryLabel, placeLabel, publishedLabel } from '../lib/format';
+import { notifyNotificationsChanged } from '@/features/notifications';
 import InterestsDialog from './InterestsDialog';
 import PostTypeChip from './PostTypeChip';
 
@@ -60,13 +61,14 @@ const MESSAGES: Record<Action, string> = {
 };
 
 /** "Mis avisos": estado de cada uno y acciones de un toque (pausar, cubierto, renovar, editar, borrar). */
-export default function MyPosts({ initial }: { initial: PostResponse[] }) {
+/** `openInterests`: id de un aviso cuya lista de interesados se abre al entrar (desde una notificación). */
+export default function MyPosts({ initial, openInterests }: { initial: PostResponse[]; openInterests?: number }) {
   const [posts, setPosts] = useState(initial);
   const [busy, setBusy] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<PostResponse | null>(null);
-  const [showing, setShowing] = useState<PostResponse | null>(null);
+  const [showing, setShowing] = useState<PostResponse | null>(() => initial.find((p) => p.id === openInterests) ?? null);
   const open = posts.filter((p) => p.status === 'ACTIVE' || p.status === 'PAUSED').length;
 
   // Next conserva la página oculta al navegar: al volver no debe quedar la lista abierta.
@@ -81,7 +83,11 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
           ? await postsApi.renew(post.id)
           : await postsApi.setStatus(post.id, action === 'pause' ? 'PAUSED' : action === 'close' ? 'CLOSED' : 'ACTIVE');
       setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-      setToast(MESSAGES[action]);
+      setToast(
+        action === 'close' && post.type === 'HIRING' && post.stats?.interests
+          ? 'Aviso cubierto. A los interesados que no contactaste les avisamos.'
+          : MESSAGES[action],
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo actualizar el aviso. Inténtalo de nuevo.');
     } finally {
@@ -118,7 +124,14 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
               : `${open} de ${MAX_OPEN_POSTS} abiertos. Cuando consigas lo que buscabas, márcalo como cubierto.`}
           </Typography>
         </Box>
-        <Button component={Link} href={routes.newPost} variant="contained" size="large" startIcon={<AddIcon />} disabled={open >= MAX_OPEN_POSTS}>
+        <Button
+          component={Link}
+          href={routes.newPost}
+          variant="contained"
+          size="large"
+          startIcon={<AddIcon />}
+          disabled={open >= MAX_OPEN_POSTS}
+        >
           Publicar aviso
         </Button>
       </Box>
@@ -135,7 +148,9 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
           <Typography variant="h6" component="p" sx={{ mt: 1 }}>
             Todavía no publicaste avisos
           </Typography>
-          <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>Busca personal para tu obra o avisa que estás disponible. Es gratis.</Typography>
+          <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>
+            Busca personal para tu obra o avisa que estás disponible. Es gratis.
+          </Typography>
         </Box>
       ) : (
         <Stack spacing={2} sx={{ mt: 3 }}>
@@ -162,7 +177,12 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
                     }}
                   >
                     {post.cover ? (
-                      <Box component="img" src={mediaSrc(post.cover.url)} alt="" sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <Box
+                        component="img"
+                        src={mediaSrc(post.cover.url)}
+                        alt=""
+                        sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
                     ) : (
                       ((post.trades[0] && TRADE_ICONS[post.trades[0].slug]) ?? DEFAULT_TRADE_ICON)
                     )}
@@ -173,7 +193,10 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
                       <PostTypeChip type={post.type} />
                       <Chip size="small" label={chip.label} color={chip.color} variant={chip.color === 'default' ? 'outlined' : 'filled'} />
                     </Stack>
-                    <TextLink href={routes.post(post.id)} sx={{ display: 'block', mt: 1, fontWeight: 700, fontSize: '1.1rem', color: 'text.primary' }}>
+                    <TextLink
+                      href={routes.post(post.id)}
+                      sx={{ display: 'block', mt: 1, fontWeight: 700, fontSize: '1.1rem', color: 'text.primary' }}
+                    >
                       {post.title}
                     </TextLink>
                     <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
@@ -205,32 +228,69 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
                         </Button>
                       )}
                       {(post.isExpired || post.status === 'CLOSED' || (live && expiresSoon(post))) && editable && (
-                        <Button size="small" variant="contained" startIcon={<ReplayIcon />} disabled={isBusy} onClick={() => void run(post, 'renew')}>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          startIcon={<ReplayIcon />}
+                          disabled={isBusy}
+                          onClick={() => void run(post, 'renew')}
+                        >
                           {post.status === 'CLOSED' ? 'Volver a publicar' : 'Renovar 30 días'}
                         </Button>
                       )}
                       {post.status === 'PAUSED' && !post.isExpired && (
-                        <Button size="small" variant="contained" startIcon={<PlayCircleIcon />} disabled={isBusy} onClick={() => void run(post, 'activate')}>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          startIcon={<PlayCircleIcon />}
+                          disabled={isBusy}
+                          onClick={() => void run(post, 'activate')}
+                        >
                           Reactivar
                         </Button>
                       )}
                       {editable && post.status !== 'CLOSED' && (
-                        <Button size="small" variant="outlined" color="secondary" component={Link} href={routes.editPost(post.id)} startIcon={<EditIcon />}>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="secondary"
+                          component={Link}
+                          href={routes.editPost(post.id)}
+                          startIcon={<EditIcon />}
+                        >
                           Editar
                         </Button>
                       )}
                       {live && (
-                        <Button size="small" color="inherit" startIcon={<PauseCircleIcon />} disabled={isBusy} onClick={() => void run(post, 'pause')}>
+                        <Button
+                          size="small"
+                          color="inherit"
+                          startIcon={<PauseCircleIcon />}
+                          disabled={isBusy}
+                          onClick={() => void run(post, 'pause')}
+                        >
                           Pausar
                         </Button>
                       )}
                       {(post.status === 'ACTIVE' || post.status === 'PAUSED') && (
-                        <Button size="small" color="success" startIcon={<CheckCircleIcon />} disabled={isBusy} onClick={() => void run(post, 'close')}>
+                        <Button
+                          size="small"
+                          color="success"
+                          startIcon={<CheckCircleIcon />}
+                          disabled={isBusy}
+                          onClick={() => void run(post, 'close')}
+                        >
                           {post.type === 'HIRING' ? 'Ya conseguí personal' : 'Ya conseguí trabajo'}
                         </Button>
                       )}
                       <Tooltip title="Borrar">
-                        <IconButton size="small" aria-label={`Borrar ${post.title}`} disabled={isBusy} onClick={() => setToDelete(post)} sx={{ ml: 'auto' }}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Borrar ${post.title}`}
+                          disabled={isBusy}
+                          onClick={() => setToDelete(post)}
+                          sx={{ ml: 'auto' }}
+                        >
                           <DeleteOutlinedIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
@@ -247,9 +307,10 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
         <InterestsDialog
           post={showing}
           onClose={() => setShowing(null)}
-          onSeen={() =>
-            setPosts((prev) => prev.map((p) => (p.id === showing.id && p.stats ? { ...p, stats: { ...p.stats, newInterests: 0 } } : p)))
-          }
+          onSeen={() => {
+            setPosts((prev) => prev.map((p) => (p.id === showing.id && p.stats ? { ...p, stats: { ...p.stats, newInterests: 0 } } : p)));
+            notifyNotificationsChanged();
+          }}
         />
       )}
 
@@ -270,7 +331,13 @@ export default function MyPosts({ initial }: { initial: PostResponse[] }) {
         </DialogActions>
       </Dialog>
 
-      <Snackbar open={!!toast} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
+      <Snackbar
+        open={!!toast}
+        autoHideDuration={2500}
+        onClose={() => setToast(null)}
+        message={toast}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
     </>
   );
 }

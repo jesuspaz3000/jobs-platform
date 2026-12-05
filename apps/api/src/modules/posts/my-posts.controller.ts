@@ -76,6 +76,17 @@ export class MyPostsController {
     return this.posts.markInterestsSeen(auth.user.id, id);
   }
 
+  @Post(':id/interests/:userId/contacted')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Marcar que le escribí a un interesado (no recibe el "ya se cubrió")' })
+  markInterestContacted(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', { schema: postIdSchema }) id: number,
+    @Param('userId', { schema: postIdSchema }) userId: number,
+  ): Promise<void> {
+    return this.posts.markInterestContacted(auth.user.id, id, userId);
+  }
+
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({ summary: 'Borrar un aviso' })

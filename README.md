@@ -16,10 +16,12 @@ El lanzamiento es en **Camaná (Arequipa)**. Las ubicaciones usan los códigos U
 - **Perfil de trabajo** ("CV sin papeles"): oficios con años de experiencia, tareas, foto y trabajos con fotos.
   Perfil público para compartir, editable ahí mismo por su dueño.
 - **Contacto con sesión**: el celular nunca viaja en la página. Máximo 30 personas distintas por día y por cuenta.
-  Quien publica elige "por WhatsApp" o "que me dejen sus datos" ("Me interesa", con aviso por correo).
+  "Se necesita" va siempre con "Me interesa": el cliente ve a los interesados y escribe a quien le convenza.
+  "Disponible" elige entre WhatsApp y "Me interesa".
+- **Notificaciones** (campana): interesados nuevos en tus avisos y, al cubrir un aviso, "ya se cubrió" a quienes no contactaste.
 - **Avisos** con fotos, modalidad de pago (contrato, jornal, sueldo o a tratar), vencimiento a los 30 días y renovación.
 - **Cuentas**: ingreso con celular o correo, recuperación de contraseña por correo, registro asistido por el equipo.
-- **Panel** (`/admin`): moderación de avisos, usuarios y roles, y oferta y demanda por oficio.
+- **Panel** (`/admin`): inicio con resumen y pendientes, moderación de avisos, usuarios y roles, y oferta y demanda por oficio.
 - Modo claro y oscuro.
 
 ## Stack
@@ -75,8 +77,9 @@ URLs, anclas y parámetros en inglés; los textos de la interfaz, en español.
 | `/profile/{id}` | Perfil público; el dueño lo edita ahí mismo |
 | `/login`, `/register` | Ingreso y registro |
 | `/forgot-password`, `/reset-password` | Recuperar la contraseña |
-| `/account` | Mi cuenta; `/account/profile`: perfil guiado; `/account/jobs`: mis avisos e interesados |
-| `/admin` | Panel (moderadores y administradores) |
+| `/account` | Mi cuenta; `/account/profile`: perfil guiado; `/account/jobs`: mis avisos e interesados (`?interests={id}`) |
+| `/account/notifications` | Notificaciones (al abrirla se marcan como leídas) |
+| `/admin` | Inicio del panel (moderadores y administradores): cifras, dónde faltan trabajadores, pendientes y lo último |
 | `/admin/jobs` | Moderación de avisos (dar de baja o restaurar) |
 | `/admin/users` | Usuarios: suspender, roles, registro asistido y enlace de contraseña |
 | `/admin/trades` | Oferta y demanda por oficio (pedidos, disponibles, perfiles y contactos de 30 días) |
@@ -97,6 +100,9 @@ URLs, anclas y parámetros en inglés; los textos de la interfaz, en español.
 - Dos tipos: **Se necesita** (busca personal) y **Disponible** (ofrece su trabajo).
 - Pago: por contrato (estimado o "a cotizar"), jornal, sueldo semanal o mensual, o a tratar. Se sugiere según el oficio.
 - Se miran sin cuenta; para contactar hay que ingresar (`POST /posts/{id}/contact`, `POST /profiles/{id}/contact`).
+- **Se necesita**: solo "Me interesa" (el número del cliente no se entrega). Al cliente le llega una notificación por aviso
+  que va sumando y un solo correo hasta que revise la lista. A los interesados no se les avisa nada mientras está
+  abierto; al marcarlo como cubierto, a quienes el cliente no les escribió les llega "ya se cubrió" (una vez).
 - Vencen a los 30 días (`POST_TTL_DAYS`) y se renuevan con un toque. Máximo 10 abiertos por cuenta.
 - Estados: activo, pausado, cubierto y dado de baja (moderación: el autor ya no lo puede cambiar).
 

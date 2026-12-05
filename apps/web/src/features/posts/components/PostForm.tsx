@@ -22,6 +22,7 @@ import PersonSearchIcon from '@mui/icons-material/PersonSearch';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
   type ContactMode,
+  contactModeFor,
   MAX_POST_IMAGES,
   MAX_POST_TRADES,
   type MediaResponse,
@@ -64,12 +65,27 @@ type Values = {
 };
 
 const TYPE_OPTIONS: { type: PostType; icon: React.ReactNode; title: string; text: string }[] = [
-  { type: 'HIRING', icon: <PersonSearchIcon />, title: 'Necesito personal', text: 'Busco albañiles, maestros, técnicos o un profesional para mi obra.' },
-  { type: 'AVAILABLE', icon: <EngineeringIcon />, title: 'Estoy disponible', text: 'Ofrezco mi trabajo: aviso que estoy libre para nuevas obras.' },
+  {
+    type: 'HIRING',
+    icon: <PersonSearchIcon />,
+    title: 'Necesito personal',
+    text: 'Busco albañiles, maestros, técnicos o un profesional para mi obra.',
+  },
+  {
+    type: 'AVAILABLE',
+    icon: <EngineeringIcon />,
+    title: 'Estoy disponible',
+    text: 'Ofrezco mi trabajo: aviso que estoy libre para nuevas obras.',
+  },
 ];
 
 const CONTACT_OPTIONS: { mode: ContactMode; icon: React.ReactNode; title: string; text: string }[] = [
-  { mode: 'WHATSAPP', icon: <WhatsAppIcon />, title: 'Por WhatsApp', text: 'Quien ingrese con su cuenta ve tu número y te escribe directo.' },
+  {
+    mode: 'WHATSAPP',
+    icon: <WhatsAppIcon />,
+    title: 'Por WhatsApp',
+    text: 'Quien ingrese con su cuenta ve tu número y te escribe directo.',
+  },
   {
     mode: 'INTEREST',
     icon: <ContactPageIcon />,
@@ -79,7 +95,19 @@ const CONTACT_OPTIONS: { mode: ContactMode; icon: React.ReactNode; title: string
 ];
 
 /** Opción grande para elegir con un toque. */
-function Option({ active, icon, title, text, onClick }: { active: boolean; icon: React.ReactNode; title: string; text: string; onClick: () => void }) {
+function Option({
+  active,
+  icon,
+  title,
+  text,
+  onClick,
+}: {
+  active: boolean;
+  icon: React.ReactNode;
+  title: string;
+  text: string;
+  onClick: () => void;
+}) {
   return (
     <ButtonBase
       onClick={onClick}
@@ -117,7 +145,12 @@ const DESCRIPTION_HINT: Record<PostType, string> = {
 
 const tradeName = (slug: TradeSlug) => TRADES.find((t) => t.slug === slug)?.name.split(' (')[0] ?? '';
 
-function initialValues(post: PostResponse | undefined, type: PostType | undefined, districtUbigeo: string | null, contactMode: ContactMode): Values {
+function initialValues(
+  post: PostResponse | undefined,
+  type: PostType | undefined,
+  districtUbigeo: string | null,
+  contactMode: ContactMode,
+): Values {
   if (post) {
     return {
       type: post.type,
@@ -357,7 +390,9 @@ export default function PostForm({ post, initialType, initialContactMode = 'WHAT
             <Box>
               <TextField
                 label="Título del aviso"
-                placeholder={values.type === 'HIRING' ? 'Ej.: Se necesitan 2 albañiles para casa en Camaná' : 'Ej.: Albañil con experiencia disponible'}
+                placeholder={
+                  values.type === 'HIRING' ? 'Ej.: Se necesitan 2 albañiles para casa en Camaná' : 'Ej.: Albañil con experiencia disponible'
+                }
                 value={values.title}
                 onChange={(e) => set('title', e.target.value)}
                 error={!!errors.title}
@@ -383,7 +418,7 @@ export default function PostForm({ post, initialType, initialContactMode = 'WHAT
             />
             {(mentionsPhone(values.description) || mentionsPhone(values.title)) && (
               <Alert severity="warning">
-                {values.contactMode === 'WHATSAPP'
+                {contactModeFor(values.type, values.contactMode) === 'WHATSAPP'
                   ? 'No hace falta poner tu número: el botón de WhatsApp ya lo muestra a quienes ingresan. Si lo pones aquí, lo verá cualquiera.'
                   : 'Elegiste no mostrar tu número, pero si lo pones aquí lo verá cualquiera.'}
               </Alert>
@@ -445,7 +480,12 @@ export default function PostForm({ post, initialType, initialContactMode = 'WHAT
               />
             </Grid>
             <Grid size={{ xs: 12, sm: values.type === 'HIRING' ? 4 : 6 }}>
-              <TextField select label="Por cuánto tiempo" value={values.duration} onChange={(e) => set('duration', e.target.value as PostDuration | '')}>
+              <TextField
+                select
+                label="Por cuánto tiempo"
+                value={values.duration}
+                onChange={(e) => set('duration', e.target.value as PostDuration | '')}
+              >
                 <MenuItem value="">
                   <em>Sin especificar</em>
                 </MenuItem>
@@ -478,24 +518,30 @@ export default function PostForm({ post, initialType, initialContactMode = 'WHAT
           />
         </Section>
 
-        <Section step={8} title="¿Cómo quieres que te contacten?">
-          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
-            {CONTACT_OPTIONS.map((option) => (
-              <Option
-                key={option.mode}
-                active={values.contactMode === option.mode}
-                icon={option.icon}
-                title={option.title}
-                text={option.text}
-                onClick={() => set('contactMode', option.mode)}
-              />
-            ))}
-          </Box>
+        {/* "Se necesita" va siempre con "Me interesa": al cliente no lo llenan de mensajes. */}
+        <Section step={8} title={values.type === 'HIRING' ? '¿Cómo te contactan?' : '¿Cómo quieres que te contacten?'}>
+          {values.type === 'HIRING' ? (
+            <Alert severity="info" icon={<ContactPageIcon />}>
+              Tu número no se muestra. Los interesados tocan “Me interesa” y dejan sus datos; te avisamos en la campana y por correo, y tú
+              escribes a quien te convenza.
+            </Alert>
+          ) : (
+            <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
+              {CONTACT_OPTIONS.map((option) => (
+                <Option
+                  key={option.mode}
+                  active={values.contactMode === option.mode}
+                  icon={option.icon}
+                  title={option.title}
+                  text={option.text}
+                  onClick={() => set('contactMode', option.mode)}
+                />
+              ))}
+            </Box>
+          )}
         </Section>
 
-        <Alert severity="info">
-          El aviso dura 30 días; después lo renuevas con un toque.
-        </Alert>
+        <Alert severity="info">El aviso dura 30 días; después lo renuevas con un toque.</Alert>
 
         {error && <Alert severity="error">{error}</Alert>}
 

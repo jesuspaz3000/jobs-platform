@@ -63,8 +63,15 @@ export default function InterestsDialog({ post, onClose, onSeen }: Props) {
           </Box>
         )}
         {rows?.length === 0 && <Typography sx={{ color: 'text.secondary' }}>Todavía no hay interesados.</Typography>}
+        {!!rows?.length && post.type === 'HIRING' && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            Escribe a quien te convenza. Cuando marques el aviso como cubierto, a quienes no les escribiste les avisamos que ya se cubrió.
+          </Alert>
+        )}
         <Stack divider={<Divider />} spacing={2}>
-          {rows?.map((row) => <InterestItem key={row.user.id} row={row} title={post.title} />)}
+          {rows?.map((row) => (
+            <InterestItem key={row.user.id} row={row} postId={post.id} title={post.title} />
+          ))}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
@@ -76,8 +83,15 @@ export default function InterestsDialog({ post, onClose, onSeen }: Props) {
   );
 }
 
-function InterestItem({ row, title }: { row: PostInterestRow; title: string }) {
+function InterestItem({ row, postId, title }: { row: PostInterestRow; postId: number; title: string }) {
   const { user } = row;
+  const [contacted, setContacted] = useState(row.contacted);
+  // Se marca al tocar "Escribir" (abre WhatsApp en otra pestaña); si falla no se bloquea el contacto.
+  const markContacted = () => {
+    if (contacted) return;
+    setContacted(true);
+    postsApi.markInterestContacted(postId, user.id).catch(() => setContacted(false));
+  };
   const text = `Hola ${user.firstName}, vi que te interesa mi aviso “${title}” en ${APP_NAME}.`;
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
@@ -91,6 +105,7 @@ function InterestItem({ row, title }: { row: PostInterestRow; title: string }) {
               {user.firstName} {user.lastName}
             </TextLink>
             {row.isNew && <Chip size="small" color="primary" label="Nuevo" />}
+            {contacted && <Chip size="small" color="success" variant="outlined" label="Ya le escribiste" />}
           </Stack>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {[user.headline, publishedLabel(row.createdAt)].filter(Boolean).join(' · ')}
@@ -103,7 +118,8 @@ function InterestItem({ row, title }: { row: PostInterestRow; title: string }) {
         href={`https://wa.me/${row.phone.replace('+', '')}?text=${encodeURIComponent(text)}`}
         target="_blank"
         rel="noopener noreferrer"
-        variant="outlined"
+        onClick={markContacted}
+        variant={contacted ? 'outlined' : 'contained'}
         color="success"
         startIcon={<WhatsAppIcon />}
         sx={{ flexShrink: 0 }}
